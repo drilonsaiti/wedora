@@ -62,29 +62,3 @@ export function buildIpRateLimitKey(
 ): string {
     return hashLoginRateLimitKey(`login:${role}:ip:${ip}`, secret);
 }
-
-type HeaderReader = {
-    get(name: string): string | null;
-};
-
-/*
- * Same header precedence as actions/upload.ts's getClientIpHash():
- * Cloudflare's header first (can't be spoofed through Cloudflare itself),
- * then a generic reverse-proxy header, then x-forwarded-for last since
- * it's the easiest for a client to forge when there's no trusted proxy
- * in front. Takes a plain header-reader (rather than calling next/headers
- * itself) so this stays unit-testable without mocking next/headers.
- */
-export function extractClientIp(requestHeaders: HeaderReader): string | null {
-    const forwardedFor = requestHeaders
-        .get("x-forwarded-for")
-        ?.split(",")[0]
-        ?.trim();
-
-    return (
-        requestHeaders.get("cf-connecting-ip") ??
-        requestHeaders.get("x-real-ip") ??
-        forwardedFor ??
-        null
-    );
-}

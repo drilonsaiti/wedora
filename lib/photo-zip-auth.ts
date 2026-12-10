@@ -1,3 +1,4 @@
+import { hasCoupleAccess } from "@/lib/couple-access";
 import type { User } from "@supabase/supabase-js";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -90,37 +91,7 @@ export async function authorizePhotoZipWedding(
         role = "owner";
     }
 
-    if (!role) {
-        const appMetadata = user.app_metadata as {
-            role?: string;
-            wedding_id?: string;
-        };
-
-        if (
-            appMetadata.role === "couple" &&
-            appMetadata.wedding_id === wedding.id
-        ) {
-            const { data: settings, error: settingsError } = await service
-                .from("wedding_settings")
-                .select("enable_couple_login")
-                .eq("wedding_id", wedding.id)
-                .maybeSingle();
-
-            if (settingsError) {
-                console.error("ZIP couple settings lookup error:", settingsError);
-
-                throw new PhotoZipHttpError(
-                    500,
-                    "AUTHORIZATION_FAILED",
-                    "Unable to verify access",
-                );
-            }
-
-            if (settings?.enable_couple_login) {
-                role = "couple";
-            }
-        }
-    }
+    if (!role && await hasCoupleAccess(service, user, wedding.id)) role = "couple";
 
     if (!role) {
         throw new PhotoZipHttpError(403, "FORBIDDEN", "Forbidden");

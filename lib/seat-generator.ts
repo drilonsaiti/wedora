@@ -12,13 +12,14 @@ export interface SeatPosition {
 }
 
 export function distributeSeatsEvenly(total: number, width: number, height: number): SeatSides {
-    const perimeter = 2 * (width + height)
-    const topCount = Math.max(1, Math.round(total * (width / perimeter)))
-    const bottomCount = topCount
-    const remaining = Math.max(0, total - topCount - bottomCount)
-    const leftCount = Math.floor(remaining / 2)
-    const rightCount = remaining - leftCount
-    return {top: topCount, right: rightCount, bottom: bottomCount, left: leftCount}
+    const weights = [width, height, width, height];
+    const perimeter = weights.reduce((sum, weight) => sum + weight, 0);
+    const exact = weights.map((weight) => total * weight / perimeter);
+    const counts = exact.map(Math.floor);
+    const remainder = total - counts.reduce((sum, count) => sum + count, 0);
+    const order = [0, 1, 2, 3].sort((a, b) => (exact[b] - counts[b]) - (exact[a] - counts[a]));
+    for (const side of order.slice(0, remainder)) counts[side]++;
+    return { top: counts[0], right: counts[1], bottom: counts[2], left: counts[3] };
 }
 
 export function generateSeatPositions(

@@ -619,7 +619,7 @@ select j.photo_id,
        j.original_path,
        j.thumbnail_path
 from public.photo_upload_cleanup_jobs j
-where j.created_at <= clock_timestamp() - make_interval(secs = > greatest(p_older_than_seconds, 60))
+where j.created_at <= clock_timestamp() - make_interval(secs => greatest(p_older_than_seconds, 60))
 order by j.created_at asc limit greatest(1, least(p_limit, 50));
 end;
 $$;

@@ -6,6 +6,7 @@
 -- Enable UUID extension
 create
 extension if not exists "uuid-ossp";
+create extension if not exists pgcrypto;
 
 -- ============================================
 -- EVENTS TABLE
@@ -55,17 +56,6 @@ create table public.admins
     email      text        not null unique,
     created_at timestamptz not null default now()
 );
-
--- ============================================
--- INSERT DEFAULT EVENT
--- (Replace values with actual wedding details)
--- ============================================
-insert into public.events (id, name, date, slug, active)
-values ('YOUR-EVENT-UUID-HERE',
-        'Sarah & James Wedding',
-        '2025-06-14',
-        'sarah-james-2025',
-        true);
 
 create table public.venue_elements
 (

@@ -36,6 +36,7 @@ interface GalleryPhoto {
 interface GallerySlideshowProps {
     initialPhotos: GalleryPhoto[];
     totalCount: number;
+    nextCursor: { id: string; createdAt: string } | null;
     label: string | null;
     eventId: string;
     showMessages: boolean;
@@ -49,6 +50,7 @@ const SLIDE_DURATION = 4000;
 export function GallerySlideshow({
                                      initialPhotos,
                                      totalCount,
+                                     nextCursor,
                                      label,
                                      showMessages,
                                      token,
@@ -59,7 +61,8 @@ export function GallerySlideshow({
 
     const [photos, setPhotos] = useState<GalleryPhoto[]>(initialPhotos);
 
-    const [total, setTotal] = useState(totalCount);
+    const [cursor, setCursor] = useState(nextCursor);
+    const total = Math.max(totalCount, photos.length);
 
     const [loadingMore, setLoadingMore] = useState(false);
 
@@ -193,25 +196,17 @@ export function GallerySlideshow({
      * Load more
      */
     const handleLoadMore = async () => {
-        if (loadingMore || photos.length >= total) {
-            return;
-        }
+        if (loadingMore || !cursor) return;
 
         setLoadingMore(true);
-
         try {
-            const result = await getGalleryPhotosAction(token, photos.length);
-
-            if (result.photos) {
+            const result = await getGalleryPhotosAction(token, cursor);
+            if (result.ok) {
                 setPhotos((current) => [...current, ...result.photos]);
-
-                setTotal((current) =>
-                    Math.max(current, photos.length + result.photos.length),
-                );
-            }
-
-            if (result.error) {
-                console.error("Load more error:", result.error);
+                setCursor(result.nextCursor);
+            } else if (result.reason !== "error") {
+                setPhotos([]);
+                setCursor(null);
             }
         } catch (error) {
             console.error("Load more error:", error);
@@ -355,7 +350,7 @@ export function GallerySlideshow({
                         )}
 
                         {/* Load more */}
-                        {photos.length < total && (
+                        {cursor !== null && (
                             <div className="mt-12 flex justify-center">
                                 <button
                                     type="button"
@@ -599,6 +594,7 @@ function GalleryImage({
         >
             {!unavailable ? (
                 <Image
+                    unoptimized
                     key={`${photo.id}-${imageSource}`}
                     src={src}
                     alt={photo.guest_name ?? alt}
@@ -708,6 +704,7 @@ function GalleryViewerImage({
 
     return (
         <Image
+                    unoptimized
             key={`${photo.id}-${imageSource}`}
             src={src}
             alt={alt}

@@ -1,5 +1,7 @@
 "use client";
 
+import type { input as ZodInput } from "zod";
+
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 
 import {
@@ -27,7 +29,7 @@ import loadImage from "blueimp-load-image";
 
 import {uploadPhotoAction, type UploadPhotoErrorCode} from "@/actions/upload";
 import {fileSchema, uploadFormSchema, type UploadFormValues} from "@/schemas";
-import {cn, formatBytes, getOrCreateSessionId} from "@/lib/utils";
+import {cn, formatBytes} from "@/lib/utils";
 
 interface UploadFormProps {
     eventId: string;
@@ -403,7 +405,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
         register,
         handleSubmit,
         formState: {errors},
-    } = useForm<UploadFormValues>({
+    } = useForm<ZodInput<typeof uploadFormSchema>, unknown, UploadFormValues>({
         resolver: zodResolver(uploadFormSchema),
 
         defaultValues: {
@@ -474,7 +476,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
 
                 setPreview(null);
 
-                setFileError(t("errors.fileTooLarge"));
+                setFileError(t("errors.fileTooLarge", { maxSize: formatBytes(maxFileBytes) }));
 
                 return;
             }
@@ -643,7 +645,6 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
 
             setUploadState("uploading");
 
-            const sessionId = getOrCreateSessionId();
 
             const formData = new FormData();
 
@@ -651,7 +652,6 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
 
             formData.append("eventId", eventId);
 
-            formData.append("sessionId", sessionId);
 
             formData.append("isPublic", values.isPublic.toString());
 
@@ -976,6 +976,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
 
                     <span className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground">
             {t("isPublicLabel")}
+                        <span className="mt-2 block">{t("privacySummary")}</span>
           </span>
 
                     <input
@@ -1021,7 +1022,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
             {/* =====================================
                 SERVER ERROR
             ===================================== */}
-            {uploadFailure && <UploadFailureMessage failure={uploadFailure}/>}
+            {uploadFailure && <UploadFailureMessage failure={uploadFailure} maxFileBytes={maxFileBytes}/>}
 
             {/* =====================================
                 SUBMIT
@@ -1055,7 +1056,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
     );
 }
 
-function UploadFailureMessage({failure}: { failure: UploadFailure }) {
+function UploadFailureMessage({failure, maxFileBytes}: { failure: UploadFailure; maxFileBytes: number }) {
     const t = useTranslations("wedding.upload.errors");
 
     const config = {
@@ -1068,7 +1069,7 @@ function UploadFailureMessage({failure}: { failure: UploadFailure }) {
         FILE_TOO_LARGE: {
             icon: FileWarning,
             title: t("fileTooLargeTitle"),
-            description: t("fileTooLarge"),
+            description: t("fileTooLarge", { maxSize: formatBytes(maxFileBytes) }),
         },
 
         PHOTO_LIMIT_REACHED: {

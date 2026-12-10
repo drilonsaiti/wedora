@@ -9,6 +9,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 
+import { changeCouplePassword } from "@/actions/auth";
 import { createClient } from "@/lib/supabase/client";
 import { Link } from "@/lib/navigation";
 
@@ -108,13 +109,8 @@ export function CoupleResetPasswordForm() {
         setLoading(true);
 
         try {
-            const supabase = await createClient();
-
-            const { error: updateError } = await supabase.auth.updateUser({
-                password: values.password,
-            });
-
-            if (updateError) {
+            const result = await changeCouplePassword(values.password);
+            if (!result.success) {
                 setError(t("unexpectedError"));
                 return;
             }

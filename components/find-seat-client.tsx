@@ -1,6 +1,6 @@
 'use client'
 
-import {useMemo, useRef, useState,} from 'react'
+import {useRef, useState,} from 'react'
 
 import {Armchair, ArrowRight, Heart, MapPin, Search, X,} from 'lucide-react'
 import {motion, useReducedMotion,} from 'framer-motion'
@@ -8,41 +8,23 @@ import {useTranslations} from 'next-intl'
 
 import {GuestAvatar} from '@/components/guest-avatar'
 import {GuestResultModal} from '@/components/guest-result-modal'
-import type {GuestWithTable, Table, VenueElement,} from '@/types/seating'
+import type {PublicSeatGuest, Table, VenueElement} from '@/types/seating'
+import { usePublicSeatSearch } from '@/hooks/use-public-seat-search'
 
 interface FindSeatClientProps {
-    guests: GuestWithTable[]
-    tables: Table[]
-    venueElements: VenueElement[]
+    weddingId?: string
+    guests?: PublicSeatGuest[]
+    tables?: Table[]
+    venueElements?: VenueElement[]
     groomName: string
     brideName: string
 }
 
-/*
- * Allows guests to find names without having
- * to type accents exactly.
- *
- * Example:
- * Besartë → besarte
- * Ç → c
- */
-function normalizeText(
-    value: string
-) {
-    return value
-        .normalize('NFD')
-        .replace(
-            /[\u0300-\u036f]/g,
-            ''
-        )
-        .trim()
-        .toLocaleLowerCase()
-}
-
 export function FindSeatClient({
+                                   weddingId,
                                    guests,
-                                   tables,
-                                   venueElements,
+                                   tables = [],
+                                   venueElements = [],
                                    groomName,
                                    brideName,
                                }: FindSeatClientProps) {
@@ -64,7 +46,7 @@ export function FindSeatClient({
         selectedGuest,
         setSelectedGuest,
     ] =
-        useState<GuestWithTable | null>(
+        useState<PublicSeatGuest | null>(
             null
         )
 
@@ -73,47 +55,7 @@ export function FindSeatClient({
             null
         )
 
-    const normalizedQuery =
-        normalizeText(
-            query
-        )
-
-    const hasSearch =
-        normalizedQuery.length >=
-        2
-
-    const results =
-        useMemo(() => {
-            if (
-                normalizedQuery.length <
-                2
-            ) {
-                return []
-            }
-
-            return guests
-                .filter(
-                    (
-                        guest
-                    ) => {
-                        const fullName =
-                            normalizeText(
-                                `${guest.first_name} ${guest.last_name}`
-                            )
-
-                        return fullName.includes(
-                            normalizedQuery
-                        )
-                    }
-                )
-                .slice(
-                    0,
-                    10
-                )
-        }, [
-            guests,
-            normalizedQuery,
-        ])
+    const { normalizedQuery, hasSearch, searching, results, layout } = usePublicSeatSearch(weddingId, query, guests)
 
     const clearSearch =
         () => {
@@ -128,7 +70,7 @@ export function FindSeatClient({
 
     const selectGuest =
         (
-            guest: GuestWithTable
+            guest: PublicSeatGuest
         ) => {
             setSelectedGuest(
                 guest
@@ -250,9 +192,7 @@ export function FindSeatClient({
                                 false
                             }
                             enterKeyHint="search"
-                            placeholder={t(
-                                'searchPlaceholder'
-                            )}
+                            placeholder={guests?.[0] ? `${guests[0].first_name} ${guests[0].last_name}` : t('searchPlaceholder')}
                             value={
                                 query
                             }
@@ -321,7 +261,7 @@ export function FindSeatClient({
                     className="mt-6"
                 >
                     {/* Result header */}
-                    {hasSearch &&
+                    {hasSearch && !searching &&
                         results.length >
                         0 && (
                             <div className="mb-3 flex items-center justify-between px-1">
@@ -479,7 +419,7 @@ export function FindSeatClient({
                     {/* =================================
                         NO RESULTS
                     ================================= */}
-                    {hasSearch &&
+                    {hasSearch && !searching &&
                         results.length ===
                         0 && (
                             <motion.div
@@ -541,8 +481,7 @@ export function FindSeatClient({
                     ================================= */}
                     {normalizedQuery.length >
                         0 &&
-                        normalizedQuery.length <
-                        2 && (
+                        !hasSearch && (
                             <p className="py-5 text-center text-xs text-muted-foreground">
                                 {t(
                                     'keepTyping'
@@ -573,12 +512,8 @@ export function FindSeatClient({
                         null
                     )
                 }
-                tables={
-                    tables
-                }
-                venueElements={
-                    venueElements
-                }
+                tables={layout?.tables ?? tables}
+                venueElements={layout?.venueElements ?? venueElements}
             />
         </div>
     )

@@ -8,7 +8,7 @@ create table public.gallery_tokens
 (
     id            uuid primary key            default uuid_generate_v4(),
     event_id      uuid        not null references public.events (id) on delete cascade,
-    token         text        not null unique default encode(gen_random_bytes(24), 'base64url'),
+    token         text        not null unique default encode(gen_random_bytes(24), 'hex'),
     label         text,        -- e.g. "Shared with guests June 2025"
     show_hidden   boolean     not null        default false,
     show_messages boolean     not null        default true,

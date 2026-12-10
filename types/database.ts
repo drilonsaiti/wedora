@@ -129,6 +129,30 @@ export type Database = {
                     },
                 ];
             };
+            storage_deletions: {
+                Row: { bucket: string; object_path: string; retry_at: string; attempts: number };
+                Insert: { bucket: string; object_path: string; retry_at?: string; attempts?: number };
+                Update: { retry_at?: string; attempts?: number };
+                Relationships: [];
+            };
+            couple_account_deletions: {
+                Row: { user_id: string; wedding_id: string };
+                Insert: { user_id: string; wedding_id: string };
+                Update: never;
+                Relationships: [];
+            };
+            photo_zip_exports: {
+                Row: PhotoZipExportRow;
+                Insert: Partial<PhotoZipExportRow> & Pick<PhotoZipExportRow, "wedding_id" | "requested_by">;
+                Update: Partial<PhotoZipExportRow>;
+                Relationships: [];
+            };
+            rsvp_changes: {
+                Row: RsvpChangeRow;
+                Insert: Omit<RsvpChangeRow, "id" | "created_at" | "notification_attempts">;
+                Update: { notify_at?: string | null; notification_attempts?: number };
+                Relationships: [];
+            };
             guests: {
                 Row: {
                     created_at: string;
@@ -144,6 +168,7 @@ export type Database = {
                     rsvp_party_size: number | null;
                     rsvp_note: string | null;
                     rsvp_responded_at: string | null;
+                    rsvp_version: number;
                     rsvp_source: "admin" | "api" | "find_seat" | null;
                     rsvp_updated_by_key_id: string | null;
                 };
@@ -161,6 +186,7 @@ export type Database = {
                     rsvp_party_size?: number | null;
                     rsvp_note?: string | null;
                     rsvp_responded_at?: string | null;
+                    rsvp_version?: number;
                     rsvp_source?: "admin" | "api" | "find_seat" | null;
                     rsvp_updated_by_key_id?: string | null;
                 };
@@ -178,6 +204,7 @@ export type Database = {
                     rsvp_party_size?: number | null;
                     rsvp_note?: string | null;
                     rsvp_responded_at?: string | null;
+                    rsvp_version?: number;
                     rsvp_source?: "admin" | "api" | "find_seat" | null;
                     rsvp_updated_by_key_id?: string | null;
                 };
@@ -589,6 +616,72 @@ export type Database = {
             [_ in never]: never;
         };
         Functions: {
+            prune_wedora_rate_limits: { Args: never; Returns: undefined };
+            begin_guest_photo_upload: {
+                Args: {
+                    p_event_id: string; p_session_id: string; p_session_key_hash: string;
+                    p_ip_key_hash: string | null; p_session_limit: number; p_ip_limit: number; p_window_seconds: number;
+                };
+                Returns: { ok: boolean; wedding_id: string | null; code: string | null; retry_after_seconds: number | null }[];
+            };
+            finalize_guest_photo_upload: {
+                Args: {
+                    p_photo_id: string; p_event_id: string; p_wedding_id: string; p_session_id: string;
+                    p_guest_name: string | null; p_message: string | null; p_original_path: string;
+                    p_thumbnail_path: string; p_file_size: number; p_width: number; p_height: number; p_is_public: boolean;
+                };
+                Returns: { ok: boolean; code: string | null }[];
+            };
+            register_photo_upload_cleanup_job: {
+                Args: { p_photo_id: string; p_original_path: string; p_thumbnail_path: string };
+                Returns: undefined;
+            };
+            erase_wedding: { Args: { p_wedding_id: string; p_actor_id: string; p_slug: string }; Returns: boolean };
+            list_due_photo_retention: { Args: never; Returns: { id: string }[] };
+            expire_wedding_photos: { Args: { p_wedding_id: string; p_batch: number }; Returns: number };
+            enqueue_photo_zip_export: {
+                Args: { p_wedding_id: string; p_requested_by: string; p_filter: string; p_count: number };
+                Returns: string;
+            };
+            claim_photo_zip_export: { Args: never; Returns: PhotoZipExportRow[] };
+            get_stale_photo_upload_cleanup_jobs: {
+                Args: { p_limit: number; p_older_than_seconds: number };
+                Returns: { photo_id: string; original_path: string; thumbnail_path: string }[];
+            };
+            mark_photo_upload_cleanup_failed: { Args: { p_photo_id: string; p_error: string }; Returns: undefined };
+            complete_photo_upload_cleanup_job: { Args: { p_photo_id: string }; Returns: undefined };
+            insert_wedding_guests: {
+                Args: { p_wedding_id: string; p_guest_limit: number | null; p_rows: Json };
+                Returns: number;
+            };
+            save_wedding_table: {
+                Args: { p_wedding_id: string; p_table_id: string | null; p_table: Json; p_positions: Json };
+                Returns: Database["public"]["Tables"]["tables"]["Row"][];
+            };
+            consume_rsvp_rate_bucket: {
+                Args: { p_wedding_id: string; p_key_hash: string; p_limit: number; p_window_seconds: number };
+                Returns: number;
+            };
+            record_guest_rsvp: {
+                Args: {
+                    p_wedding_id: string; p_guest_id: string; p_status: string; p_party_size: number | null;
+                    p_note: string | null; p_source: string; p_actor_user_id: string | null;
+                    p_actor_key_id: string | null; p_token: string | null; p_expected_version: number | null;
+                };
+                Returns: Database["public"]["Tables"]["guests"]["Row"][];
+            };
+            consume_login_rate_bucket: {
+                Args: { p_key_hash: string; p_limit: number; p_window_seconds: number };
+                Returns: number;
+            };
+            lookup_wedding_guest_ids: {
+                Args: { p_wedding_id: string; p_name: string; p_public: boolean };
+                Returns: { id: string }[];
+            };
+            save_wedding_configuration: {
+                Args: { p_wedding_id: string | null; p_actor_id: string; p_wedding: Json; p_settings: Json };
+                Returns: string;
+            };
             generate_initials: {
                 Args: { first_name: string; last_name: string };
                 Returns: string;
@@ -767,3 +860,39 @@ export type RsvpApiKeyInsert =
 export type RsvpApiKeyUpdate =
     Database["public"]["Tables"]["wedding_rsvp_api_keys"]["Update"];
 export type RsvpStatus = Guest["rsvp_status"];
+
+export type PhotoZipExportRow = {
+    id: string;
+    wedding_id: string;
+    requested_by: string;
+    filter: "all" | "favourites";
+    status: "queued" | "processing" | "ready" | "failed";
+    requested_photo_count: number;
+    archive_photo_count: number | null;
+    storage_path: string | null;
+    error_code: string | null;
+    error_detail: string | null;
+    attempts: number;
+    created_at: string;
+    started_at: string | null;
+    heartbeat_at: string | null;
+    completed_at: string | null;
+    expires_at: string;
+    available_at: string;
+};
+
+type RsvpChangeRow = {
+    id: string;
+    wedding_id: string;
+    guest_id: string;
+    version: number;
+    previous_status: RsvpStatus;
+    status: RsvpStatus;
+    party_size: number | null;
+    source: "admin" | "api" | "find_seat";
+    actor_user_id: string | null;
+    actor_key_id: string | null;
+    created_at: string;
+    notify_at: string | null;
+    notification_attempts: number;
+};

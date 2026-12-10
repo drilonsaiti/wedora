@@ -1,5 +1,6 @@
 import {notFound} from 'next/navigation'
-import {getWeddingBySlug} from '@/actions/wedding'
+import {getUploadByteLimit} from "@/lib/upload-limits";
+import {getWeddingBySlug} from '@/lib/public-wedding'
 import {createServiceClient} from '@/lib/supabase/server'
 import {UploadForm} from '@/components/upload-form'
 import {BottomNav} from '@/components/bottom-nav'
@@ -9,7 +10,7 @@ type Props = { params: Promise<{ locale: string; slug: string }> }
 export default async function PublicUploadPage({params}: Props) {
     const {locale, slug} = await params
     const wedding = await getWeddingBySlug(slug)
-    const maxFileSizeMb = Number(process.env.MAX_FILE_SIZE_MB ?? 10);
+    const maxFileSizeMb = getUploadByteLimit() / (1024 * 1024);
     if (!wedding) notFound()
     if (!wedding.wedding_settings?.enable_photo_upload) notFound()
 
@@ -18,6 +19,7 @@ export default async function PublicUploadPage({params}: Props) {
         .from('events')
         .select('id')
         .eq('wedding_id', wedding.id)
+        .eq('active', true)
         .maybeSingle()
 
     if (!event) notFound()

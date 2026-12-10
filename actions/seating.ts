@@ -11,16 +11,11 @@ import {
     type RsvpTrendPoint,
 } from "@/lib/rsvp-trend";
 import { getWeddingEntitlements } from "@/lib/plans";
+import { hasCoupleAccess } from "@/lib/couple-access";
+import { z } from "zod";
+import type { Json } from "@/types/database";
 import { guestSchema, type SeatSides, tableSchema } from "@/schemas";
 import type { Table, VenueElement } from "@/types/seating";
-
-function generateInitials(firstName: string, lastName: string) {
-    const first = Array.from(firstName.trim())[0] ?? "";
-
-    const last = Array.from(lastName.trim())[0] ?? "";
-
-    return `${first}${last}`.toLocaleUpperCase();
-}
 
 async function requireActor() {
     const authClient = await createClient();
@@ -95,7 +90,7 @@ async function requireWeddingAccess(
     const { data: wedding, error } = await query.maybeSingle();
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     if (!wedding) {
@@ -116,126 +111,14 @@ async function requireWeddingAccess(
 
 async function requireWeddingReadAccess(weddingId: string) {
     const authClient = await createClient();
+    const { data: { user } } = await authClient.auth.getUser();
+    if (!user) throw new Error("Unauthorized");
 
-    const serviceClient = createServiceClient();
-
-    const {
-        data: { user },
-    } = await authClient.auth.getUser();
-
-    /*
-     * ============================================
-     * PUBLIC FIND-SEAT ACCESS
-     * ============================================
-     *
-     * The public wedding page is intentionally
-     * accessible without authentication.
-     *
-     * Seating data may be read publicly ONLY when
-     * enable_find_seat is enabled for this exact
-     * wedding.
-     */
-    const { data: publicSettings, error: settingsError } = await serviceClient
-        .from("wedding_settings")
-        .select("enable_find_seat")
-        .eq("wedding_id", weddingId)
-        .maybeSingle();
-
-    if (settingsError) {
-        throw new Error(settingsError.message);
-    }
-
-    if (publicSettings?.enable_find_seat) {
-        return {
-            user,
-            role: "public" as const,
-        };
-    }
-
-    /*
-     * From here on, the wedding is NOT publicly
-     * readable.
-     *
-     * Therefore authentication is required.
-     */
-    if (!user) {
-        throw new Error("Unauthorized");
-    }
-
-    /*
-     * ============================================
-     * COUPLE
-     * ============================================
-     */
-    const appMetadata = user.app_metadata as {
-        role?: string;
-        wedding_id?: string;
-    };
-
-    if (appMetadata.role === "couple" && appMetadata.wedding_id === weddingId) {
-        return {
-            user,
-            role: "couple" as const,
-        };
-    }
-
-    /*
-     * ============================================
-     * GLOBAL ADMIN
-     * ============================================
-     */
-    const { data: admin, error: adminError } = await serviceClient
-        .from("admins")
-        .select("id")
-        .eq("id", user.id)
-        .maybeSingle();
-
-    if (adminError) {
-        throw new Error(adminError.message);
-    }
-
-    if (admin) {
-        return {
-            user,
-            role: "admin" as const,
-        };
-    }
-
-    /*
-     * ============================================
-     * WEDDING OWNER
-     * ============================================
-     */
-    const { data: ownedWedding, error: ownerError } = await serviceClient
-        .from("weddings")
-        .select("id")
-        .eq("id", weddingId)
-        .eq("owner_user_id", user.id)
-        .maybeSingle();
-
-    if (ownerError) {
-        throw new Error(ownerError.message);
-    }
-
-    if (!ownedWedding) {
-        throw new Error("Forbidden");
-    }
-
-    return {
-        user,
-        role: "owner" as const,
-    };
+    const service = createServiceClient();
+    if (await hasCoupleAccess(service, user, weddingId)) return;
+    await requireWeddingAccess(weddingId);
 }
 
-/*
- * ============================================
- * ENTITY → WEDDING ACCESS
- * ============================================
- *
- * Entity actions only receive an entity id.
- * We first authenticate, resolve its wedding id,
- * then authorize that exact wedding.
- */
 async function requireGuestAccess(guestId: string) {
     const actor = await requireActor();
 
@@ -386,7 +269,7 @@ export async function getGuests(weddingId: string) {
                 });
 
             if (error) {
-                throw new Error(error.message);
+                throw new Error("Unable to complete seating request");
             }
 
             return data;
@@ -396,107 +279,6 @@ export async function getGuests(weddingId: string) {
             tags: [`guests-${weddingId}`],
         },
     )(weddingId);
-}
-
-/*
- * A v4 UUID (the shape guest_token is generated as). Rejecting anything
- * else before it reaches Postgres means a malformed token in the URL
- * (typo, truncated link, bot probing) returns the exact same "not
- * found" result as a well-formed-but-wrong token, without ever making
- * a query Postgres would otherwise reject with an "invalid input
- * syntax for type uuid" error.
- */
-const UUID_PATTERN =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/*
- * ============================================
- * PUBLIC PERSONAL LINK ACCESS
- * ============================================
- *
- * Resolves exactly one guest from their personal link
- * (/{locale}/{slug}/g/{token}) -- the token is a high-entropy uuid, so
- * an exact match on it carries no enumeration risk the way name search
- * does.
- *
- * This deliberately mirrors requireWeddingReadAccess()'s PUBLIC
- * FIND-SEAT ACCESS branch above: the wedding must have
- * wedding_settings.enable_find_seat = true or nothing is resolved --
- * a wedding that has turned public guest access off must not be
- * reachable through a leaked/guessed personal link either. Unlike
- * getGuests(), this NEVER returns the rest of the roster: only the one
- * guest the token belongs to.
- *
- * Whether the wedding doesn't exist, public access is off, or the
- * token simply doesn't match any guest, the caller gets back the same
- * `null` -- never a distinguishing error -- so a bad link can't be used
- * to probe which of those is true.
- */
-export async function getGuestByToken(weddingSlug: string, token: string) {
-    if (!UUID_PATTERN.test(token)) {
-        return null;
-    }
-
-    const supabase = createServiceClient();
-
-    const { data: wedding, error: weddingError } = await supabase
-        .from("weddings")
-        .select("id, plan, addons, wedding_settings ( enable_find_seat )")
-        .eq("slug", weddingSlug)
-        .maybeSingle();
-
-    if (weddingError || !wedding) {
-        return null;
-    }
-
-    const settings = Array.isArray(wedding.wedding_settings)
-        ? wedding.wedding_settings[0]
-        : wedding.wedding_settings;
-
-    if (!settings?.enable_find_seat) {
-        return null;
-    }
-
-    // Personal guest links are a paid-plan feature (see lib/plans.ts) --
-    // a wedding whose plan/addons don't include it must not resolve a
-    // token at all, same generic `null` as every other failure path here
-    // so a disabled-feature wedding can't be distinguished from a
-    // not-found one.
-    if (
-        !getWeddingEntitlements(wedding.plan, wedding.addons).personalGuestLinks
-    ) {
-        return null;
-    }
-
-    const { data: guest, error: guestError } = await supabase
-        .from("guests")
-        .select(
-            `
-                *,
-                tables (
-                    id,
-                    number,
-                    shape,
-                    label
-                ),
-                table_seats (
-                    id,
-                    seat_index
-                )
-            `,
-        )
-        .eq("wedding_id", wedding.id)
-        .eq("guest_token", token)
-        .maybeSingle();
-
-    if (guestError || !guest) {
-        return null;
-    }
-
-    return {
-        weddingId: wedding.id,
-        guest,
-    };
 }
 
 /*
@@ -515,7 +297,7 @@ async function getEntitlementsForWedding(
         .maybeSingle();
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     return getWeddingEntitlements(wedding?.plan, wedding?.addons);
@@ -527,48 +309,6 @@ async function getEntitlementsForWedding(
  * both addGuest() and bulkImportGuestsAction() so the guest cap set on the
  * pricing page is actually enforced server-side, not just suggested by
  * the UI. `remaining: null` means unlimited.
- */
-async function getRemainingGuestCapacity(
-    supabase: ReturnType<typeof createServiceClient>,
-    weddingId: string,
-): Promise<{ remaining: number | null }> {
-    const { data: wedding, error: weddingError } = await supabase
-        .from("weddings")
-        .select("plan, addons")
-        .eq("id", weddingId)
-        .maybeSingle();
-
-    if (weddingError) {
-        throw new Error(weddingError.message);
-    }
-
-    const entitlements = getWeddingEntitlements(wedding?.plan, wedding?.addons);
-
-    if (entitlements.guestLimit === null) {
-        return { remaining: null };
-    }
-
-    const { count, error: countError } = await supabase
-        .from("guests")
-        .select("id", { count: "exact", head: true })
-        .eq("wedding_id", weddingId);
-
-    if (countError) {
-        throw new Error(countError.message);
-    }
-
-    return {
-        remaining: Math.max(0, entitlements.guestLimit - (count ?? 0)),
-    };
-}
-
-/*
- * IMPORTANT CHANGE:
- *
- * weddingId must be explicitly supplied when
- * creating a guest.
- *
- * We can no longer infer it from owner_user_id.
  */
 export async function addGuest(
     weddingId: string,
@@ -583,44 +323,17 @@ export async function addGuest(
     const parsed = guestSchema.safeParse(formData);
 
     if (!parsed.success) {
-        throw new Error(`Invalid input: ${parsed.error.errors[0]?.message ?? ""}`);
+        throw new Error(`Invalid input: ${parsed.error.issues[0]?.message ?? ""}`);
     }
 
-    const { remaining } = await getRemainingGuestCapacity(supabase, weddingId);
-    if (remaining !== null && remaining <= 0) {
-        throw new Error("Guest limit reached for this wedding's plan");
-    }
-
-    /*
-     * If a table was selected, make sure that
-     * table actually belongs to this wedding.
-     */
-    if (parsed.data.table_id) {
-        const tableWeddingId = await getTableWeddingId(
-            supabase,
-            parsed.data.table_id,
-        );
-
-        if (tableWeddingId !== weddingId) {
-            throw new Error("Table does not belong to this wedding");
-        }
-    }
-
-    const { error } = await supabase.from("guests").insert({
-        first_name: parsed.data.first_name,
-
-        last_name: parsed.data.last_name,
-
-        initials: generateInitials(parsed.data.first_name, parsed.data.last_name),
-
-        table_id: parsed.data.table_id ?? null,
-
-        wedding_id: weddingId,
+    const { guestLimit } = await getEntitlementsForWedding(supabase, weddingId);
+    const { data: inserted, error } = await supabase.rpc("insert_wedding_guests", {
+        p_wedding_id: weddingId,
+        p_guest_limit: guestLimit,
+        p_rows: [parsed.data],
     });
-
-    if (error) {
-        throw new Error(error.message);
-    }
+    if (error) throw new Error("Unable to add guest");
+    if (!inserted) throw new Error("Guest limit reached for this wedding's plan");
 
     revalidateSeating(weddingId);
 }
@@ -667,12 +380,7 @@ export async function bulkImportGuestsAction(
     }
 
     const errors: string[] = [];
-    const rowsToInsert: {
-        first_name: string;
-        last_name: string;
-        initials: string;
-        wedding_id: string;
-    }[] = [];
+    const rowsToInsert: { first_name: string; last_name: string }[] = [];
 
     let skipped = 0;
 
@@ -701,20 +409,12 @@ export async function bulkImportGuestsAction(
             skipped++;
 
             errors.push(
-                `Row ${index + 1}: ${parsed.error.errors[0]?.message ?? "invalid data"}`,
+                `Row ${index + 1}: ${parsed.error.issues[0]?.message ?? "invalid data"}`,
             );
             return;
         }
 
-        rowsToInsert.push({
-            first_name: parsed.data.first_name,
-
-            last_name: parsed.data.last_name,
-
-            initials: generateInitials(parsed.data.first_name, parsed.data.last_name),
-
-            wedding_id: weddingId,
-        });
+        rowsToInsert.push({ first_name: parsed.data.first_name, last_name: parsed.data.last_name });
     });
 
     if (rowsToInsert.length === 0) {
@@ -725,38 +425,18 @@ export async function bulkImportGuestsAction(
         };
     }
 
-    const { remaining } = await getRemainingGuestCapacity(supabase, weddingId);
-    let rowsToActuallyInsert = rowsToInsert;
-    if (remaining !== null && rowsToInsert.length > remaining) {
-        rowsToActuallyInsert = rowsToInsert.slice(0, remaining);
-        const overflow = rowsToInsert.length - remaining;
-        skipped += overflow;
-        errors.push(
-            `${overflow} guest${overflow === 1 ? "" : "s"} skipped: this wedding's plan allows no more guests`,
-        );
-    }
+    const { guestLimit } = await getEntitlementsForWedding(supabase, weddingId);
+    const { data: imported, error } = await supabase.rpc("insert_wedding_guests", {
+        p_wedding_id: weddingId,
+        p_guest_limit: guestLimit,
+        p_rows: rowsToInsert,
+    });
+    if (error || imported === null) throw new Error("Unable to import guests");
 
-    if (rowsToActuallyInsert.length === 0) {
-        return {
-            imported: 0,
-            skipped,
-            errors,
-        };
-    }
-
-    const { error } = await supabase.from("guests").insert(rowsToActuallyInsert);
-
-    if (error) {
-        throw new Error(error.message);
-    }
-
-    revalidateSeating(weddingId);
-
-    return {
-        imported: rowsToActuallyInsert.length,
-        skipped,
-        errors,
-    };
+    const overflow = rowsToInsert.length - imported;
+    if (overflow) errors.push(overflow + " guests skipped: the wedding has reached its guest limit");
+    if (imported) revalidateSeating(weddingId);
+    return { imported, skipped: skipped + overflow, errors };
 }
 
 export async function updateGuest(
@@ -772,7 +452,7 @@ export async function updateGuest(
     const parsed = guestSchema.safeParse(formData);
 
     if (!parsed.success) {
-        throw new Error(`Invalid input: ${parsed.error.errors[0]?.message ?? ""}`);
+        throw new Error(`Invalid input: ${parsed.error.issues[0]?.message ?? ""}`);
     }
 
     if (parsed.data.table_id) {
@@ -793,13 +473,13 @@ export async function updateGuest(
 
             last_name: parsed.data.last_name,
 
-            table_id: parsed.data.table_id ?? null,
+            ...(parsed.data.table_id === undefined ? {} : { table_id: parsed.data.table_id }),
         })
         .eq("id", id)
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateSeating(weddingId);
@@ -815,7 +495,7 @@ export async function deleteGuest(id: string) {
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateSeating(weddingId);
@@ -858,7 +538,7 @@ export async function assignGuestToTable(
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateSeating(weddingId);
@@ -896,7 +576,7 @@ export async function getTables(weddingId: string) {
                 });
 
             if (error) {
-                throw new Error(error.message);
+                throw new Error("Unable to complete seating request");
             }
 
             return data as Table[];
@@ -908,307 +588,68 @@ export async function getTables(weddingId: string) {
     )(weddingId);
 }
 
-export async function addTable(input: {
-    weddingId: string;
+type TableInput = {
     number: number;
     seats: number;
-    label?: string;
-    shape: "round" | "rectangle" | "square";
+    label?: string | null;
+    shape: Table["shape"];
     seatSides?: SeatSides;
-}) {
-    const { supabase } = await requireWeddingAccess(input.weddingId);
+};
 
-    const entitlements = await getEntitlementsForWedding(
-        supabase,
-        input.weddingId,
-    );
-    if (!entitlements.tableArrangement) {
-        throw new Error("Table arrangement is not included in this wedding's plan");
-    }
+const tableDimensions: Record<Table["shape"], { width: number; height: number }> = {
+    round: { width: 128, height: 128 },
+    square: { width: 140, height: 140 },
+    rectangle: { width: 240, height: 100 },
+};
 
-    const parsed = tableSchema.safeParse({
-        number: input.number,
-        seats: input.seats,
-        label: input.label,
-        shape: input.shape,
-        seatSides: input.seatSides,
-    });
-
-    if (!parsed.success) {
-        throw new Error(`Invalid input: ${parsed.error.errors[0]?.message ?? ""}`);
-    }
-
-    const dimensions = {
-        round: {
-            width: 128,
-            height: 128,
-        },
-
-        square: {
-            width: 140,
-            height: 140,
-        },
-
-        rectangle: {
-            width: 240,
-            height: 100,
-        },
-    }[parsed.data.shape];
-
-    const { seatSides, ...tableData } = parsed.data;
-
-    const { data: table, error } = await supabase
-        .from("tables")
-        .insert({
-            wedding_id: input.weddingId,
-
-            ...tableData,
-
-            pos_x: 200,
-
-            pos_y: 200,
-
-            ...dimensions,
-        })
-        .select()
-        .single();
-
-    if (error || !table) {
-        throw new Error(error?.message ?? "Failed to create table");
-    }
-
-    /*
-     * Keep your existing behavior for now.
-     *
-     * See the note below regarding round-table
-     * seat records.
-     */
-    if (tableData.shape !== "round") {
-        const positions = generateSeatPositions(
-            tableData.shape,
-            tableData.seats,
-            dimensions.width,
-            dimensions.height,
-            seatSides,
-        );
-
-        const seatRows = positions.map((position) => ({
-            table_id: table.id,
-
-            seat_index: position.seat_index,
-
-            relative_x: position.relative_x,
-
-            relative_y: position.relative_y,
-        }));
-
-        if (seatRows.length > 0) {
-            const { error: seatsError } = await supabase
-                .from("table_seats")
-                .insert(seatRows);
-
-            if (seatsError) {
-                throw new Error(seatsError.message);
-            }
-        }
-    }
-
-    revalidateSeating(input.weddingId);
-
-    return table;
-}
-
-export async function assignGuestToSeat(
-    guestId: string,
-    seatId: string | null,
+async function saveTable(
+    supabase: ReturnType<typeof createServiceClient>,
+    weddingId: string,
     tableId: string | null,
+    input: TableInput,
 ) {
-    const { supabase, weddingId } = await requireGuestAccess(guestId);
-
-    /*
-     * Removing seat/table is allowed.
-     */
-    if (!seatId || !tableId) {
-        const { error } = await supabase
-            .from("guests")
-            .update({
-                table_id: tableId,
-                seat_id: seatId,
-            })
-            .eq("id", guestId)
-            .eq("wedding_id", weddingId);
-
-        if (error) {
-            throw new Error(error.message);
-        }
-
-        revalidateSeating(weddingId);
-
-        return;
-    }
-
-    /*
-     * Assigning to an actual seat is "using" the feature; removing one
-     * (handled above) is cleanup and stays allowed regardless of plan.
-     */
     const entitlements = await getEntitlementsForWedding(supabase, weddingId);
-    if (!entitlements.tableArrangement) {
-        throw new Error("Table arrangement is not included in this wedding's plan");
+    if (!entitlements.tableArrangement) throw new Error("Table arrangement is not included in this wedding's plan");
+    const { seatSides, ...table } = tableSchema.parse(input);
+    const { width, height } = tableDimensions[table.shape];
+    const positions = table.shape === "round" ? [] : generateSeatPositions(table.shape, table.seats, width, height, seatSides);
+    const { data, error } = await supabase.rpc("save_wedding_table", {
+        p_wedding_id: weddingId,
+        p_table_id: tableId,
+        p_table: { ...table, width, height },
+        p_positions: positions.map((position): Json => ({ ...position })),
+    }).single();
+    if (error || !data) throw new Error(error?.code === "23514" ? "Unseat guests before shrinking this table" : "Unable to save table");
+    revalidateSeating(weddingId);
+    return data;
+}
+
+export async function addTable(input: TableInput & { weddingId: string }) {
+    const { supabase, weddingId } = await requireWeddingAccess(input.weddingId);
+    return saveTable(supabase, weddingId, null, input);
+}
+
+export async function assignGuestToSeat(guestId: string, seatId: string | null, tableId: string | null) {
+    const id = z.string().uuid().nullable();
+    if (!id.safeParse(seatId).success || !id.safeParse(tableId).success || (seatId && !tableId)) {
+        throw new Error("Invalid table or seat");
     }
+    if (!seatId) return assignGuestToTable(guestId, tableId);
 
-    /*
-     * Verify destination table belongs
-     * to the same wedding.
-     */
-    const tableWeddingId = await getTableWeddingId(supabase, tableId);
+    const { supabase, weddingId } = await requireGuestAccess(guestId);
+    const entitlements = await getEntitlementsForWedding(supabase, weddingId);
+    if (!entitlements.tableArrangement) throw new Error("Table arrangement is not included in this wedding's plan");
 
-    if (tableWeddingId !== weddingId) {
-        throw new Error("Table does not belong to this wedding");
-    }
-
-    /*
-     * Verify that this seat actually belongs
-     * to the supplied table.
-     */
-    const { data: seat, error: seatError } = await supabase
-        .from("table_seats")
-        .select("id, table_id")
-        .eq("id", seatId)
-        .eq("table_id", tableId)
-        .maybeSingle();
-
-    if (seatError || !seat) {
-        throw new Error("Seat not found");
-    }
-
-    const { error } = await supabase
-        .from("guests")
-        .update({
-            table_id: tableId,
-            seat_id: seatId,
-        })
-        .eq("id", guestId)
-        .eq("wedding_id", weddingId);
-
-    if (error) {
-        throw new Error(error.message);
-    }
-
+    const { error } = await supabase.from("guests")
+        .update({ table_id: tableId, seat_id: seatId })
+        .eq("id", guestId).eq("wedding_id", weddingId);
+    if (error) throw new Error(error.code === "23505" ? "This seat is already occupied" : "Unable to assign this seat");
     revalidateSeating(weddingId);
 }
 
-export async function updateTable(
-    id: string,
-    formData: {
-        number: number;
-        seats: number;
-        label?: string | null;
-        shape: "round" | "rectangle" | "square";
-        seatSides?: SeatSides;
-    },
-) {
+export async function updateTable(id: string, input: TableInput) {
     const { supabase, weddingId } = await requireTableAccess(id);
-
-    /*
-     * Same reasoning as addTable()/createVenueElement() below: a wedding
-     * downgraded off a plan that includes table arrangement shouldn't be
-     * able to keep redesigning tables it already has just because they
-     * predate the downgrade -- only addTable()/createVenueElement() were
-     * ever checked, so this kept working indefinitely after a downgrade
-     * until now. deleteTable() deliberately has NO such check, matching
-     * how guest-limit downgrades work elsewhere: shrinking down to fit is
-     * always allowed, only growing/rearranging beyond the plan is not.
-     */
-    const entitlements = await getEntitlementsForWedding(supabase, weddingId);
-    if (!entitlements.tableArrangement) {
-        throw new Error("Table arrangement is not included in this wedding's plan");
-    }
-
-    const parsed = tableSchema.safeParse(formData);
-
-    if (!parsed.success) {
-        throw new Error(`Invalid input: ${parsed.error.errors[0]?.message ?? ""}`);
-    }
-
-    const { seatSides, ...tableData } = parsed.data;
-
-    const dimensions = {
-        round: {
-            width: 128,
-            height: 128,
-        },
-
-        square: {
-            width: 140,
-            height: 140,
-        },
-
-        rectangle: {
-            width: 240,
-            height: 100,
-        },
-    }[tableData.shape];
-
-    const { data: table, error } = await supabase
-        .from("tables")
-        .update({
-            ...tableData,
-            ...dimensions,
-        })
-        .eq("id", id)
-        .eq("wedding_id", weddingId)
-        .select()
-        .single();
-
-    if (error || !table) {
-        throw new Error(error?.message ?? "Failed to update table");
-    }
-
-    /*
-     * Rebuild seat positions.
-     */
-    const { error: deleteSeatsError } = await supabase
-        .from("table_seats")
-        .delete()
-        .eq("table_id", id);
-
-    if (deleteSeatsError) {
-        throw new Error(deleteSeatsError.message);
-    }
-
-    if (tableData.shape !== "round") {
-        const positions = generateSeatPositions(
-            tableData.shape,
-            tableData.seats,
-            dimensions.width,
-            dimensions.height,
-            seatSides,
-        );
-
-        const seatRows = positions.map((position) => ({
-            table_id: id,
-
-            seat_index: position.seat_index,
-
-            relative_x: position.relative_x,
-
-            relative_y: position.relative_y,
-        }));
-
-        if (seatRows.length > 0) {
-            const { error: seatsError } = await supabase
-                .from("table_seats")
-                .insert(seatRows);
-
-            if (seatsError) {
-                throw new Error(seatsError.message);
-            }
-        }
-    }
-
-    revalidateSeating(weddingId);
-
-    return table;
+    return saveTable(supabase, weddingId, id, input);
 }
 
 export async function deleteTable(id: string) {
@@ -1221,17 +662,21 @@ export async function deleteTable(id: string) {
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateSeating(weddingId);
 }
+
+const coordinate = z.number().finite().min(-10_000).max(10_000);
 
 export async function updateTablePosition(
     id: string,
     pos_x: number,
     pos_y: number,
 ) {
+    coordinate.parse(pos_x);
+    coordinate.parse(pos_y);
     const { supabase, weddingId } = await requireTableAccess(id);
 
     /*
@@ -1253,7 +698,7 @@ export async function updateTablePosition(
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateTag(`tables-${weddingId}`, "max");
@@ -1275,6 +720,12 @@ export async function createVenueElement(input: {
     posX?: number;
     posY?: number;
 }) {
+    input = z.object({
+        weddingId: z.string().uuid(), type: z.string().trim().min(1).max(40),
+        label: z.string().trim().min(1).max(80), icon: z.string().trim().min(1).max(40),
+        shape: z.enum(["circle", "square", "rectangle"]), color: z.string().trim().min(1).max(80),
+        posX: coordinate.optional(), posY: coordinate.optional(),
+    }).parse(input);
     const { supabase } = await requireWeddingAccess(input.weddingId);
 
     const entitlements = await getEntitlementsForWedding(
@@ -1336,7 +787,7 @@ export async function createVenueElement(input: {
         .single();
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateTag(`venue-elements-${input.weddingId}`, "max");
@@ -1349,6 +800,8 @@ export async function updateVenueElementPosition(
     posX: number,
     posY: number,
 ) {
+    coordinate.parse(posX);
+    coordinate.parse(posY);
     const { supabase, weddingId } = await requireVenueElementAccess(id);
 
     /*
@@ -1373,7 +826,7 @@ export async function updateVenueElementPosition(
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateTag(`venue-elements-${weddingId}`, "max");
@@ -1389,7 +842,7 @@ export async function deleteVenueElement(id: string) {
         .eq("wedding_id", weddingId);
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to complete seating request");
     }
 
     revalidateTag(`venue-elements-${weddingId}`, "max");
@@ -1433,7 +886,7 @@ export async function getVenueElements(weddingId: string) {
                 });
 
             if (error) {
-                throw new Error(error.message);
+                throw new Error("Unable to complete seating request");
             }
 
             return data as VenueElement[];
@@ -1496,7 +949,7 @@ export async function getRsvpTrend(
                 .not("rsvp_responded_at", "is", null);
 
             if (error) {
-                throw new Error(error.message);
+                throw new Error("Unable to complete seating request");
             }
 
             return bucketRsvpResponsesByDay((data ?? []) as RsvpResponseRow[]);

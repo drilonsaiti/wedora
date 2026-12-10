@@ -1,13 +1,15 @@
 "use server";
 
-import { createHmac } from "node:crypto";
-
 import { revalidateTag } from "next/cache";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { v4 as uuidv4 } from "uuid";
 
 import { createServiceClient } from "@/lib/supabase/server";
-import { processImage } from "@/lib/sharp";
+import { photoPaths } from "@/lib/photo-paths";
+import { getTrustedClientIp } from "@/lib/request-rate-limit";
+import { hashUploadRateKey, readUploadSession, uploadCookie } from "@/lib/upload-session";
+import { getUploadByteLimit } from "@/lib/upload-limits";
+import { ImageProcessingBusy, processImage } from "@/lib/sharp";
 import { serverUploadSchema } from "@/schemas";
 import { getWeddingEntitlements } from "@/lib/plans";
 import {
@@ -15,8 +17,6 @@ import {
     photoUploadNotificationEmail,
     sendEmail,
 } from "@/lib/email";
-
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 
@@ -27,10 +27,6 @@ const SESSION_RATE_LIMIT_MAX = 5;
  * Keep the IP bucket looser than the browser-session bucket.
  */
 const IP_RATE_LIMIT_MAX = 30;
-
-const CLEANUP_STALE_AFTER_SECONDS = 10 * 60;
-
-const CLEANUP_BATCH_SIZE = 10;
 
 export type UploadPhotoErrorCode =
     | "INVALID_FILE"
@@ -57,47 +53,11 @@ export type UploadResult =
 
 type ServiceClient = ReturnType<typeof createServiceClient>;
 
-type RpcError = {
-    message: string;
-    code?: string;
-};
-
-type RpcClient = {
-    rpc<T>(
-        name: string,
-        args?: Record<string, unknown>,
-    ): Promise<{
-        data: T | null;
-        error: RpcError | null;
-    }>;
-};
-
-type BeginUploadRow = {
-    ok: boolean;
-    wedding_id: string | null;
-    code: string | null;
-    retry_after_seconds: number | null;
-};
-
-type FinalizeUploadRow = {
-    ok: boolean;
-    code: string | null;
-};
-
 type CleanupJob = {
     photo_id: string;
     original_path: string;
     thumbnail_path: string;
 };
-
-function getRpcClient(supabase: ServiceClient): RpcClient {
-    /*
-     * These RPCs are added by the migration shipped with this file.
-     * This cast keeps the action compiling before generated Supabase
-     * types are refreshed. After regenerating types it can be removed.
-     */
-    return supabase as unknown as RpcClient;
-}
 
 function failure(
     code: UploadPhotoErrorCode,
@@ -130,58 +90,15 @@ function isUploadErrorCode(value: unknown): value is UploadPhotoErrorCode {
     );
 }
 
-function normalizeRpcRows<T>(data: T[] | T | null): T[] {
-    if (!data) {
-        return [];
-    }
-
-    return Array.isArray(data) ? data : [data];
-}
-
-function getRateLimitSecret(): string {
-    const secret =
-        process.env.UPLOAD_RATE_LIMIT_SECRET ??
-        process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-    if (!secret) {
-        throw new Error("Missing UPLOAD_RATE_LIMIT_SECRET");
-    }
-
-    return secret;
-}
-
-function hashRateLimitKey(value: string): string {
-    return createHmac("sha256", getRateLimitSecret()).update(value).digest("hex");
-}
-
-async function getClientIpHash(): Promise<string | null> {
-    const requestHeaders = await headers();
-
-    const forwardedFor = requestHeaders
-        .get("x-forwarded-for")
-        ?.split(",")[0]
-        ?.trim();
-
-    const ip =
-        requestHeaders.get("cf-connecting-ip") ??
-        requestHeaders.get("x-real-ip") ??
-        forwardedFor ??
-        null;
-
-    if (!ip) {
-        return null;
-    }
-
-    return hashRateLimitKey(`ip:${ip}`);
+async function getClientIpHash() {
+    return hashUploadRateKey("ip:" + (getTrustedClientIp(await headers()) ?? "shared"));
 }
 
 async function completeCleanupJob(
     supabase: ServiceClient,
     photoId: string,
 ): Promise<boolean> {
-    const rpc = getRpcClient(supabase);
-
-    const { error } = await rpc.rpc<null>("complete_photo_upload_cleanup_job", {
+    const { error } = await supabase.rpc("complete_photo_upload_cleanup_job", {
         p_photo_id: photoId,
     });
 
@@ -199,9 +116,7 @@ async function markCleanupFailure(
     photoId: string,
     message: string,
 ): Promise<void> {
-    const rpc = getRpcClient(supabase);
-
-    const { error } = await rpc.rpc<null>("mark_photo_upload_cleanup_failed", {
+    const { error } = await supabase.rpc("mark_photo_upload_cleanup_failed", {
         p_photo_id: photoId,
         p_error: message,
     });
@@ -242,37 +157,11 @@ async function cleanupStorageArtifacts(
     return true;
 }
 
-async function drainStaleCleanupJobs(supabase: ServiceClient): Promise<void> {
-    const rpc = getRpcClient(supabase);
-
-    const { data, error } = await rpc.rpc<CleanupJob[]>(
-        "get_stale_photo_upload_cleanup_jobs",
-        {
-            p_limit: CLEANUP_BATCH_SIZE,
-            p_older_than_seconds: CLEANUP_STALE_AFTER_SECONDS,
-        },
-    );
-
-    if (error) {
-        console.error("Stale cleanup lookup failed:", error);
-
-        return;
-    }
-
-    const jobs = normalizeRpcRows(data);
-
-    for (const job of jobs) {
-        await cleanupStorageArtifacts(supabase, job);
-    }
-}
-
 async function registerCleanupJob(
     supabase: ServiceClient,
     job: CleanupJob,
 ): Promise<boolean> {
-    const rpc = getRpcClient(supabase);
-
-    const { error } = await rpc.rpc<null>("register_photo_upload_cleanup_job", {
+    const { error } = await supabase.rpc("register_photo_upload_cleanup_job", {
         p_photo_id: job.photo_id,
         p_original_path: job.original_path,
         p_thumbnail_path: job.thumbnail_path,
@@ -302,13 +191,11 @@ async function runUploadPreflight(
     retryAfterSeconds?: number;
 }
 > {
-    const rpc = getRpcClient(supabase);
-
-    const sessionKeyHash = hashRateLimitKey(`session:${sessionId}`);
+    const sessionKeyHash = hashUploadRateKey(`session:${sessionId}`);
 
     const ipKeyHash = await getClientIpHash();
 
-    const { data, error } = await rpc.rpc<BeginUploadRow[]>(
+    const { data, error } = await supabase.rpc(
         "begin_guest_photo_upload",
         {
             p_event_id: eventId,
@@ -330,7 +217,7 @@ async function runUploadPreflight(
         };
     }
 
-    const row = normalizeRpcRows(data)[0];
+    const row = data?.[0];
 
     if (!row) {
         return {
@@ -457,9 +344,7 @@ async function finalizeUpload(
     code: UploadPhotoErrorCode;
 }
 > {
-    const rpc = getRpcClient(supabase);
-
-    const { data, error } = await rpc.rpc<FinalizeUploadRow[]>(
+    const { data, error } = await supabase.rpc(
         "finalize_guest_photo_upload",
         {
             p_photo_id: input.photoId,
@@ -486,7 +371,7 @@ async function finalizeUpload(
         };
     }
 
-    const row = normalizeRpcRows(data)[0];
+    const row = data?.[0];
 
     if (!row) {
         return {
@@ -524,7 +409,7 @@ export async function uploadPhotoAction(
 
         const file = fileEntry;
 
-        if (file.size > MAX_FILE_BYTES) {
+        if (file.size > getUploadByteLimit()) {
             return failure("FILE_TOO_LARGE");
         }
 
@@ -542,7 +427,7 @@ export async function uploadPhotoAction(
 
             isPublic: formData.get("isPublic") === "true",
 
-            sessionId: formData.get("sessionId"),
+            sessionId: readUploadSession((await cookies()).get(uploadCookie)?.value),
 
             mimeType: file.type,
 
@@ -581,6 +466,9 @@ export async function uploadPhotoAction(
          * PREFLIGHT + REAL SERVER-SIDE RATE LIMIT
          * ============================================
          */
+        const { data: event } = await supabase.from("events")
+            .select("id").eq("id", eventId).eq("active", true).maybeSingle();
+        if (!event) return failure("INVALID_EVENT");
         const preflight = await runUploadPreflight(supabase, eventId, sessionId);
 
         if (!preflight.ok) {
@@ -615,12 +503,6 @@ export async function uploadPhotoAction(
             return failure("UPLOAD_DISABLED");
         }
 
-        /*
-         * Opportunistically recover orphaned objects from an earlier
-         * crashed upload. This is maintenance only; a cleanup failure
-         * must not block the current guest upload.
-         */
-        await drainStaleCleanupJobs(supabase);
 
         /*
          * ============================================
@@ -647,9 +529,7 @@ export async function uploadPhotoAction(
 
             height = processed.height;
         } catch (error) {
-            console.error("Image processing failed:", error);
-
-            return failure("INVALID_FILE");
+            return error instanceof ImageProcessingBusy ? failure("RATE_LIMITED", 5) : failure("INVALID_FILE");
         }
 
         /*
@@ -659,9 +539,7 @@ export async function uploadPhotoAction(
          */
         const photoId = uuidv4();
 
-        const originalPath = `${eventId}/${photoId}/original.webp`;
-
-        const thumbnailPath = `${eventId}/${photoId}/thumbnail.webp`;
+        const { original_path: originalPath, thumbnail_path: thumbnailPath } = photoPaths(eventId, photoId);
 
         const cleanupJob: CleanupJob = {
             photo_id: photoId,

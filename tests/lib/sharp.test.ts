@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import sharp from 'sharp'
 
-import { isHeicBuffer } from '@/lib/sharp'
+import { isHeicBuffer, processImage } from '@/lib/sharp'
 
 /*
  * isHeicBuffer() is the gate that decides whether an uploaded photo goes
- * through the heic-convert fallback path before Sharp ever sees it (see
- * README's "HEIC/HEIF uploads" section for why: the client-reported MIME
- * type can't be trusted, and letting a HEIC buffer reach Sharp directly on
- * a deployment without libheif support fails the whole upload). A false
- * negative here silently reopens that gap; a false positive wastes a
- * decode pass on a non-HEIC file and likely breaks it. Both are worth
- * pinning down explicitly.
+ * through the HEIF decoder before Sharp sees it. The decision uses the
+ * file signature, independent of the MIME type reported by the browser.
  */
 describe('isHeicBuffer', () => {
     function ftypBuffer(brand: string, extra = 12): Buffer {
@@ -69,3 +65,19 @@ describe('isHeicBuffer', () => {
         expect(isHeicBuffer(Buffer.alloc(0))).toBe(false)
     })
 })
+
+describe('processImage', () => {
+    it('outputs WebP for supported raster input', async () => {
+        const input = await sharp({ create: { width: 16, height: 24, channels: 3, background: 'white' } })
+            .png().toBuffer();
+        const result = await processImage(input);
+        expect([result.width, result.height]).toEqual([16, 24]);
+        expect(await sharp(result.optimizedBuffer).metadata()).toMatchObject({ format: 'webp' });
+        expect(await sharp(result.thumbnailBuffer).metadata()).toMatchObject({ format: 'webp', width: 300, height: 300 });
+    });
+
+    it('rejects inputs outside the raster allowlist', async () => {
+        const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>');
+        await expect(processImage(svg)).rejects.toThrow('Unsupported image format');
+    });
+});

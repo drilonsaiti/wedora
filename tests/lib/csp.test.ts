@@ -36,6 +36,7 @@ async function getCsp(
     nonce = "test-nonce-value",
 ): Promise<string> {
     (process.env as { NODE_ENV: string }).NODE_ENV = env;
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://storage.example.test");
     vi.resetModules();
 
     const { buildContentSecurityPolicy } = await import("@/lib/csp");
@@ -99,7 +100,8 @@ describe("Content-Security-Policy (production)", () => {
         const csp = await getCsp("production");
         const imgSrc = csp.match(/img-src ([^;]+)/)?.[1] ?? "";
 
-        expect(imgSrc).toContain("https://*.supabase.co");
+        expect(imgSrc).toContain("https://storage.example.test");
+        expect(imgSrc).not.toContain("*.supabase.co");
         expect(imgSrc).not.toMatch(/img-src[^;]*\*(?!\.supabase)/);
     });
 

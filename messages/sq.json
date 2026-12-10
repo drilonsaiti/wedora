@@ -46,7 +46,7 @@
     "accessDenied": "Qasja u refuzua. Kjo llogari nuk është admin.",
     "authentication": "Autentifikimi",
     "checkEmail": "Kontrolloni email-in tuaj",
-    "resetLinkSent": "Kemi dërguar një link për rivendosjen e fjalëkalimit në email-in tuaj.",
+    "resetLinkSent": "Nëse kjo adresë i përket një llogarie, do të marrësh një lidhje për rivendosjen e fjalëkalimit.",
     "backToLogin": "Kthehu te kyçja",
     "forgotPasswordTitle": "Keni harruar fjalëkalimin?",
     "forgotPasswordDescription": "Shënoni email-in tuaj dhe ne do t'ju dërgojmë një link për të rivendosur fjalëkalimin.",
@@ -87,7 +87,7 @@
       "backToLogin": "Kthehu te kyçja",
       "emailSent": "Email-i u dërgua",
       "checkYourEmail": "Kontrolloni email-in tuaj",
-      "resetLinkSent": "Kemi dërguar një link për rivendosjen e fjalëkalimit në email-in tuaj.",
+      "resetLinkSent": "Nëse kjo adresë i përket një llogarie, do të marrësh një lidhje për rivendosjen e fjalëkalimit.",
       "unexpectedError": "Ndodhi një gabim i papritur"
     },
     "passwordPlaceholder": "••••••••",
@@ -244,6 +244,7 @@
         "photoUpdateFailed": "Fotoja nuk mund të përditësohej. Ndryshimet tuaja u kthyen mbrapsht.",
         "photoDeleteFailed": "Fotoja nuk mund të fshihej. Asgjë nuk u ndryshua.",
         "galleryLinkCreated": "Linku i galerisë u krijua",
+        "galleryLinkCreateFailed": "Lidhja e galerisë nuk u krijua. Provo përsëri.",
         "galleryLinkCopied": "Linku i galerisë u kopjua",
         "galleryLinkCopyFailed": "Linku i galerisë nuk mund të kopjohej. Ju lutem provoni përsëri.",
         "galleryLinkDeleteFailed": "Linku i galerisë nuk mund të fshihej. Asgjë nuk u ndryshua.",
@@ -361,6 +362,10 @@
     },
     "notifications": {
       "guestDeleted": "Mysafiri u fshi",
+      "guestCreated": "I ftuari u shtua",
+      "guestUpdated": "I ftuari u përditësua",
+      "tableCreated": "Tavolina u shtua",
+      "tableUpdated": "Tavolina u përditësua",
       "rsvpUpdated": "RSVP u shënua si {status}",
       "tableDeleted": "Tavolina u fshi",
       "venueElementDeleted": "Elementi i vendit u fshi",
@@ -445,6 +450,13 @@
     "personalLinkCopyFailed": "Kopjimi i lidhjes dështoi"
   },
   "weddings": {
+    "privacy": {
+      "title": "Të dhënat e dasmës",
+      "export": "Eksporto të dhënat",
+      "erase": "Fshi dasmën",
+      "eraseDescription": "Të fshihet dasma {slug}, lista e të ftuarve dhe fotografitë? Qasja mbyllet menjëherë. Skedarët dhe llogaritë e çiftit futen në radhë për fshirje.",
+      "eraseFailed": "Dasma nuk mund të fshihej."
+    },
     "title": "Dasmat",
     "newWedding": "Dasmë e Re",
     "backToDashboard": "Kthehu te dashboard-i",
@@ -622,6 +634,8 @@
     "venueMap": "Harta e Sallës",
     "noTableDescription": "Vendi juaj do të caktohet së shpejti",
     "upload": {
+      "demoTitle": "Provo ngarkimin e fotove",
+      "demoDescription": "Zgjidh një foto për të provuar formularin. Fotoja mbetet në këtë pajisje.",
       "maxPhotos": "Mund të ngarkoni deri në {count} foto",
       "selectMethod": "Zgjidh si dëshiron ta shtosh foton",
       "camera": "Kamera",
@@ -641,7 +655,8 @@
       "yourNamePlaceholder": "p.sh. Emma & Tom",
       "message": "Mesazhi (opsionale)",
       "messagePlaceholder": "Ndaj një urim ose kujtim…",
-      "isPublicLabel": "Fotot janë private dhe shihen vetëm nga çifti. Nëse e shënoni këtë kutizë, fotoja mund të shfaqet edhe në galerinë publike.",
+      "isPublicLabel": "Çifti dhe stafi i autorizuar mund ta shohin ngarkimin tënd. Shëno këtë kuti për ta lejuar shfaqjen në galerinë e përbashkët.",
+      "privacySummary": "Fotografia dhe çdo emër ose mesazh që shton ruhen për periudhën e ruajtjes së kësaj dasme. Për qasje ose heqje, kontakto çiftin ose contact@wedora.com.",
       "optimizing": "Duke optimizuar foton tuaj…",
       "uploading": "Duke u ngarkuar…",
       "uploadFailed": "Ngarkimi dështoi",
@@ -654,7 +669,7 @@
       "success": {
         "title": "Faleminderit!",
         "subtitle": "Fotoja juaj u nda me sukses",
-        "description": "Kujtimi juaj u pranua me sukses. Sara & Drilon do ta ruajnë me kënaqësi.",
+        "description": "Fotoja juaj u pranua.",
         "uploadAnother": "Ndaj një tjetër foto",
         "backHome": "Kthehu në faqen kryesore"
       },
@@ -662,7 +677,7 @@
         "invalidFileTitle": "Foto e pambështetur",
         "invalidFile": "Zgjidhni një imazh JPEG, PNG, WebP ose HEIC.",
         "fileTooLargeTitle": "Fotoja është shumë e madhe",
-        "fileTooLarge": "Zgjidhni një imazh më të vogël se 10 MB.",
+        "fileTooLarge": "Zgjidhni një imazh deri në {maxSize}.",
         "guestLimitTitle": "U arrit limiti i ngarkimeve",
         "guestLimit": "Keni arritur numrin maksimal të fotove të lejuara nga kjo pajisje.",
         "weddingLimitTitle": "U arrit limiti i galerisë",
@@ -685,7 +700,7 @@
       "hint": "Kërkoni emrin tuaj dhe shihni vendin tuaj në hartë 🗺️",
       "searchLabel": "Kërkimi i të ftuarve",
       "searchPlaceholder": "Kërkoni emrin tuaj...",
-      "searchHelper": "Shkruani të paktën dy shkronja të emrit ose mbiemrit.",
+      "searchHelper": "Shkruaj emrin dhe mbiemrin tënd.",
       "clearSearch": "Pastro kërkimin",
       "resultsLabel": "Të ftuarit",
       "noResultsTitle": "I ftuari nuk u gjet",
@@ -781,6 +796,7 @@
       "pointThree": "Pagesë njëherëshe"
     },
     "preview": {
+      "yourTable": "Tavolina jote",
       "eyebrow": "Vendosja e të ftuarve",
       "tabGuests": "Të ftuar",
       "tabTables": "Tavolina",

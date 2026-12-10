@@ -1,3 +1,4 @@
+import { WeddingDataControls } from "@/components/admin/wedding-data-controls";
 import { EditWeddingForm } from "@/components/admin/edit-wedding-form";
 import { QrCodeCard } from "@/components/admin/qr-code-card";
 import { RsvpApiKeyManager } from "@/components/admin/rsvp-api-key-manager";
@@ -79,6 +80,7 @@ export default async function WeddingSettingsPage({ params }: Props) {
         <main className="relative z-10 mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-10">
             <div className="space-y-6 print:hidden">
                 <EditWeddingForm wedding={wedding} />
+                <WeddingDataControls weddingId={wedding.id} slug={wedding.slug} />
 
                 {entitlements.rsvpApiAccess && (
                     <RsvpApiKeyManager weddingId={weddingId} weddingSlug={wedding.slug} />

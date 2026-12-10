@@ -47,7 +47,7 @@
     "rateLimited": "Çok fazla deneme. Lütfen {seconds, plural, one {# saniye} other {# saniye}} sonra tekrar deneyin.",
     "authentication": "Kimlik doğrulama",
     "checkEmail": "E-postanızı kontrol edin",
-    "resetLinkSent": "Şifre sıfırlama bağlantısını e-posta adresinize gönderdik.",
+    "resetLinkSent": "Bu e-posta adresine bağlı bir hesap varsa şifre sıfırlama bağlantısı alacaksın.",
     "backToLogin": "Girişe dön",
     "forgotPasswordTitle": "Şifrenizi mi unuttunuz?",
     "forgotPasswordDescription": "E-posta adresinizi girin, size şifrenizi sıfırlamanız için bir bağlantı gönderelim.",
@@ -87,7 +87,7 @@
       "backToLogin": "Girişe dön",
       "emailSent": "E-posta gönderildi",
       "checkYourEmail": "E-postanızı kontrol edin",
-      "resetLinkSent": "Şifre sıfırlama bağlantısını e-posta adresinize gönderdik.",
+      "resetLinkSent": "Bu e-posta adresine bağlı bir hesap varsa şifre sıfırlama bağlantısı alacaksın.",
       "unexpectedError": "Beklenmeyen bir hata oluştu"
     },
     "passwordPlaceholder": "••••••••",
@@ -244,6 +244,7 @@
         "photoDeleteFailed": "Fotoğraf silinemedi. Hiçbir şey değişmedi.",
         "photosLoadFailed": "Fotoğraflar yüklenemedi. Lütfen tekrar deneyin.",
         "galleryLinkCreated": "Galeri bağlantısı oluşturuldu",
+        "galleryLinkCreateFailed": "Galeri bağlantısı oluşturulamadı. Tekrar dene.",
         "galleryLinkCopied": "Galeri bağlantısı kopyalandı",
         "galleryLinkCopyFailed": "Galeri bağlantısı kopyalanamadı. Lütfen tekrar deneyin.",
         "galleryLinkDeleteFailed": "Galeri bağlantısı silinemedi. Hiçbir şey değişmedi.",
@@ -361,6 +362,10 @@
     },
     "notifications": {
       "guestDeleted": "Misafir silindi",
+      "guestCreated": "Misafir eklendi",
+      "guestUpdated": "Misafir güncellendi",
+      "tableCreated": "Masa eklendi",
+      "tableUpdated": "Masa güncellendi",
       "rsvpUpdated": "RSVP {status} olarak işaretlendi",
       "tableDeleted": "Masa silindi",
       "venueElementDeleted": "Mekan öğesi silindi",
@@ -445,6 +450,13 @@
     "personalLinkCopyFailed": "Bağlantı kopyalanamadı"
   },
 "weddings": {
+    "privacy": {
+      "title": "Düğün verileri",
+      "export": "Düğün verilerini dışa aktar",
+      "erase": "Düğünü sil",
+      "eraseDescription": "{slug} düğünü, davetli listesi ve fotoğrafları silinsin mi? Erişim hemen kapanır. Dosyalar ve çiftin hesapları silinmek üzere sıraya alınır.",
+      "eraseFailed": "Düğün silinemedi."
+    },
     "title": "Düğünler",
     "newWedding": "Yeni Düğün",
     "backToDashboard": "Panele dön",
@@ -622,6 +634,8 @@
     "venueMap": "Mekan Haritası",
     "noTableDescription": "Yeriniz yakında atanacaktır",
     "upload": {
+      "demoTitle": "Fotoğraf yüklemeyi dene",
+      "demoDescription": "Formu denemek için bir fotoğraf seç. Fotoğrafın bu cihazda kalır.",
       "maxPhotos": "En fazla {count} fotoğraf yükleyebilirsiniz",
       "selectMethod": "Fotoğrafı nasıl eklemek istediğinizi seçin",
       "camera": "Kamera",
@@ -641,7 +655,8 @@
       "yourNamePlaceholder": "örn. Emma & Tom",
       "message": "Mesaj (isteğe bağlı)",
       "messagePlaceholder": "Bir dilek veya anınızı paylaşın...",
-      "isPublicLabel": "Fotoğraflar özeldir ve yalnızca çift tarafından görülür. Bu kutuyu işaretlerseniz fotoğraf herkese açık galeride de görünebilir.",
+      "isPublicLabel": "Çift ve yetkili düğün görevlileri yüklediğin fotoğrafı görebilir. Paylaşılan galeride yayınlanmasına izin vermek için kutuyu işaretle.",
+      "privacySummary": "Fotoğrafın ve eklediğin ad veya mesaj bu düğünün saklama süresi boyunca tutulur. Erişim veya silme için çiftle ya da contact@wedora.com ile iletişime geç.",
       "optimizing": "Fotoğrafınız optimize ediliyor...",
       "uploading": "Yükleniyor...",
       "uploadFailed": "Yükleme başarısız",
@@ -654,7 +669,7 @@
       "success": {
         "title": "Teşekkürler!",
         "subtitle": "Fotoğrafınız başarıyla paylaşıldı",
-        "description": "Anınız başarıyla alındı. Sara & Drilon bu anıyı sevgiyle saklayacak.",
+        "description": "Fotoğrafınız alındı.",
         "uploadAnother": "Başka bir fotoğraf paylaş",
         "backHome": "Ana sayfaya dön"
       },
@@ -662,7 +677,7 @@
         "invalidFileTitle": "Desteklenmeyen fotoğraf",
         "invalidFile": "JPEG, PNG, WebP veya HEIC görseli seçin.",
         "fileTooLargeTitle": "Fotoğraf çok büyük",
-        "fileTooLarge": "10 MB'den küçük bir görsel seçin.",
+        "fileTooLarge": "En fazla {maxSize} boyutunda bir görsel seçin.",
         "guestLimitTitle": "Yükleme limitine ulaşıldı",
         "guestLimit": "Bu cihazdan izin verilen maksimum fotoğraf sayısına ulaştınız.",
         "weddingLimitTitle": "Galeri limitine ulaşıldı",
@@ -685,7 +700,7 @@
       "hint": "Adınızı arayın ve haritada yerinizi görün 🗺️",
       "searchLabel": "Davetli arama",
       "searchPlaceholder": "Adınızı arayın...",
-      "searchHelper": "Adınızın veya soyadınızın en az iki harfini girin.",
+      "searchHelper": "Adını ve soyadını gir.",
       "clearSearch": "Aramayı temizle",
       "resultsLabel": "Davetliler",
       "noResultsTitle": "Davetli bulunamadı",
@@ -781,6 +796,7 @@
       "pointThree": "Tek seferlik ödeme"
     },
     "preview": {
+      "yourTable": "Masan",
       "eyebrow": "Misafir Oturma Düzeni",
       "tabGuests": "Misafirler",
       "tabTables": "Masalar",

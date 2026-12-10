@@ -29,6 +29,8 @@ export function CoupleSeatingView({
                                       weddingId,
                                   }: CoupleSeatingViewProps) {
     const t = useTranslations("couple.seating");
+    const seating = useTranslations("seating");
+    const wedding = useTranslations("wedding");
 
     const seatedCount = guests.filter((guest) => guest.table_id).length;
 
@@ -90,17 +92,9 @@ export function CoupleSeatingView({
                 {/* Page heading */}
                 <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
                     <div>
-                        <p className="mb-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[hsl(var(--primary))]">
-                            {t("eyebrow")}
-                        </p>
-
                         <h1 className="font-serif text-4xl font-light tracking-[-0.025em] text-foreground sm:text-5xl">
                             {t("title")}
                         </h1>
-
-                        <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-                            {t("description")}
-                        </p>
                     </div>
 
                     <Link
@@ -117,25 +111,25 @@ export function CoupleSeatingView({
                 <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <StatCard
                         icon={Users}
-                        label={t("stats.guests")}
+                        label={seating("guests")}
                         value={guests.length}
                     />
 
                     <StatCard
                         icon={Armchair}
-                        label={t("stats.seated")}
+                        label={seating("seated")}
                         value={seatedCount}
                     />
 
                     <StatCard
                         icon={LayoutGrid}
-                        label={t("stats.tables")}
+                        label={seating("tables")}
                         value={tables.length}
                     />
 
                     <StatCard
                         icon={Users}
-                        label={t("stats.unseated")}
+                        label={seating("unseated")}
                         value={unseatedCount}
                     />
                 </section>
@@ -144,10 +138,6 @@ export function CoupleSeatingView({
                 <section className="mb-6 rounded-[1.5rem] border border-border/70 bg-card/80 p-5 shadow-sm backdrop-blur">
                     <div className="mb-3 flex items-center justify-between gap-4">
                         <div>
-                            <p className="text-xs font-medium text-foreground">
-                                {t("seatingProgress")}
-                            </p>
-
                             <p className="mt-1 text-xs text-muted-foreground">
                                 {t("seatedCount", {
                                     seated: seatedCount,
@@ -175,12 +165,8 @@ export function CoupleSeatingView({
                 <section className="overflow-hidden rounded-[2rem] border border-border/70 bg-card/85 shadow-sm backdrop-blur">
                     <div className="flex items-center justify-between border-b border-border/60 px-5 py-5 sm:px-7">
                         <div>
-                            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                                {t("venueEyebrow")}
-                            </p>
-
                             <h2 className="mt-1 font-serif text-2xl font-light tracking-tight text-foreground">
-                                {t("venueTitle")}
+                                {wedding("venueMap")}
                             </h2>
                         </div>
 
@@ -208,10 +194,6 @@ export function CoupleSeatingView({
                 <section className="mt-8">
                     <div className="mb-4 flex items-end justify-between">
                         <div>
-                            <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-                                {t("guestEyebrow")}
-                            </p>
-
                             <h2 className="mt-1 font-serif text-2xl font-light tracking-tight text-foreground">
                                 {t("guests", {
                                     count: guests.length,
@@ -245,7 +227,7 @@ export function CoupleSeatingView({
                                 />
 
                                 <p className="mt-3 text-sm text-muted-foreground">
-                                    {t("emptyGuests")}
+                                    {seating("noGuests")}
                                 </p>
                             </div>
                         )}

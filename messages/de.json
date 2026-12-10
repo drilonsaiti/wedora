@@ -45,7 +45,7 @@
     "accessDenied": "Zugriff verweigert. Dieses Konto ist kein Administratorkonto.",
     "authentication": "Authentifizierung",
     "checkEmail": "Überprüfe deine E-Mails",
-    "resetLinkSent": "Wir haben einen Link zum Zurücksetzen des Passworts an deine E-Mail-Adresse gesendet.",
+    "resetLinkSent": "Wenn ein Konto zu dieser E-Mail-Adresse gehört, erhältst du einen Link zum Zurücksetzen des Passworts.",
     "backToLogin": "Zurück zur Anmeldung",
     "forgotPasswordTitle": "Passwort vergessen?",
     "forgotPasswordDescription": "Gib deine E-Mail-Adresse ein und wir senden dir einen Link zum Zurücksetzen deines Passworts.",
@@ -78,7 +78,7 @@
       "sendingLink": "Link wird gesendet…",
       "backToLogin": "Zurück zur Anmeldung",
       "checkYourEmail": "Überprüfe deine E-Mails",
-      "resetLinkSent": "Wir haben einen Link zum Zurücksetzen des Passworts an deine E-Mail-Adresse gesendet.",
+      "resetLinkSent": "Wenn ein Konto zu dieser E-Mail-Adresse gehört, erhältst du einen Link zum Zurücksetzen des Passworts.",
       "unexpectedError": "Ein unerwarteter Fehler ist aufgetreten",
       "eyebrow": "Passwort vergessen?",
       "sendLink": "Link senden",
@@ -228,6 +228,7 @@
         "photoUpdateFailed": "Das Foto konnte nicht aktualisiert werden. Deine Änderungen wurden rückgängig gemacht.",
         "photoDeleteFailed": "Das Foto konnte nicht gelöscht werden. Es wurde nichts geändert.",
         "galleryLinkCreated": "Galerielink erstellt",
+        "galleryLinkCreateFailed": "Der Galerielink konnte nicht erstellt werden. Bitte versuche es erneut.",
         "galleryLinkCopied": "Galerielink kopiert",
         "galleryLinkCopyFailed": "Der Galerielink konnte nicht kopiert werden. Bitte versuche es erneut.",
         "galleryLinkDeleteFailed": "Der Galerielink konnte nicht gelöscht werden. Es wurde nichts geändert.",
@@ -259,6 +260,13 @@
     "photoUpload": "Foto-Upload"
   },
   "weddings": {
+    "privacy": {
+      "title": "Hochzeitsdaten",
+      "export": "Hochzeitsdaten exportieren",
+      "erase": "Hochzeit löschen",
+      "eraseDescription": "Hochzeit {slug} samt Gästeliste und Fotos löschen? Der Zugriff endet sofort. Dateien und Konten des Paares werden zur Löschung vorgemerkt.",
+      "eraseFailed": "Die Hochzeit konnte nicht gelöscht werden."
+    },
     "title": "Hochzeiten",
     "newWedding": "Neue Hochzeit",
     "noWeddings": "Du hast noch keine Hochzeiten",
@@ -430,6 +438,8 @@
     "venueMap": "Lageplan",
     "noTableDescription": "Dein Sitzplatz wird bald zugewiesen",
     "upload": {
+      "demoTitle": "Foto-Upload ausprobieren",
+      "demoDescription": "Wähle ein Foto aus, um das Formular auszuprobieren. Dein Foto bleibt auf diesem Gerät.",
       "maxPhotos": "Du kannst bis zu {count} Fotos hochladen",
       "selectMethod": "Wähle aus, wie du das Foto hinzufügen möchtest",
       "camera": "Kamera",
@@ -449,7 +459,8 @@
       "yourNamePlaceholder": "z. B. Emma & Tom",
       "message": "Nachricht (optional)",
       "messagePlaceholder": "Teile einen Wunsch oder eine Erinnerung...",
-      "isPublicLabel": "Fotos sind privat und nur für das Brautpaar sichtbar. Wenn du dieses Kästchen aktivierst, kann das Foto zusätzlich in der öffentlichen Galerie erscheinen.",
+      "isPublicLabel": "Das Paar und autorisierte Mitarbeitende können deinen Upload sehen. Aktiviere dieses Kästchen, wenn das Foto in der geteilten Galerie erscheinen darf.",
+      "privacySummary": "Dein Foto und dein optionaler Name oder deine Nachricht werden für die Aufbewahrungsdauer dieser Hochzeit gespeichert. Für Auskunft oder Löschung wende dich an das Paar oder an contact@wedora.com.",
       "optimizing": "Dein Foto wird optimiert...",
       "uploading": "Wird hochgeladen...",
       "uploadFailed": "Hochladen fehlgeschlagen",
@@ -460,7 +471,7 @@
       "success": {
         "title": "Vielen Dank!",
         "subtitle": "Dein Foto wurde erfolgreich geteilt",
-        "description": "Deine Erinnerung wurde erfolgreich empfangen. Sara & Drilon werden sie in Ehren halten.",
+        "description": "Dein Foto ist angekommen.",
         "uploadAnother": "Weiteres Foto teilen",
         "backHome": "Zurück zur Startseite"
       },
@@ -470,7 +481,7 @@
         "invalidFileTitle": "Nicht unterstütztes Foto",
         "invalidFile": "Wähle ein JPEG-, PNG-, WebP- oder HEIC-Bild.",
         "fileTooLargeTitle": "Foto ist zu gross",
-        "fileTooLarge": "Wähle ein Bild, das kleiner als 10 MB ist.",
+        "fileTooLarge": "Wähle ein Bild mit höchstens {maxSize}.",
         "guestLimitTitle": "Upload-Limit erreicht",
         "guestLimit": "Du hast die maximal erlaubte Anzahl an Fotos von diesem Gerät erreicht.",
         "weddingLimitTitle": "Galerielimit erreicht",
@@ -500,7 +511,7 @@
       "keepTyping": "Tippe weiter, um deinen Sitzplatz zu finden...",
       "resultsLabel": "Gäste",
       "searchLabel": "Gästesuche",
-      "searchHelper": "Gib mindestens zwei Buchstaben deines Vor- oder Nachnamens ein.",
+      "searchHelper": "Gib deinen Vor- und Nachnamen ein.",
       "clearSearch": "Suche löschen",
       "noResultsTitle": "Gast nicht gefunden",
       "madeWithWedora": "Erstellt mit Wedora"
@@ -581,7 +592,6 @@
     "eyebrow": "Plattform für Hochzeitsmanagement",
     "hero": {
       "description": "Eine Plattform, auf der Paare ihre Sitzordnung organisieren, Fotos mit Gästen teilen und ein digitales Hochzeitserlebnis schaffen — ohne Papierkram, ohne Chaos.",
-      "demoButton": "Demo ansehen",
       "eyebrow": "Plattform für Hochzeitsmanagement",
       "title": "Jeder Gast platziert. Jeder Moment festgehalten.",
       "primaryCta": "Demo ansehen",
@@ -591,22 +601,6 @@
       "pointThree": "Einmalige Zahlung"
     },
     "features": {
-      "guests": {
-        "title": "Gästesitzordnung",
-        "description": "Organisiere Tische per Drag-and-drop, weise Gäste zu und exportiere deinen Sitzplan als Bild oder PDF."
-      },
-      "seat": {
-        "title": "Meinen Sitzplatz finden",
-        "description": "Gäste suchen nach ihrem Namen und sehen sofort ihren Tisch und den Lageplan."
-      },
-      "photos": {
-        "title": "Fotogalerie",
-        "description": "Gäste laden Fotos direkt von ihren Smartphones hoch, während das Brautpaar sie verwaltet und teilt."
-      },
-      "theme": {
-        "title": "Individuelles Design",
-        "description": "Jede Hochzeit erhält eigene Farben, Namen und eine öffentliche URL."
-      },
       "items": {
         "guests": {
           "title": "Gästesitzordnung",
@@ -645,6 +639,7 @@
       "demo": "Demo ansehen"
     },
     "preview": {
+      "yourTable": "Dein Tisch",
       "eyebrow": "Gäste-Sitzordnung",
       "tabGuests": "Gäste",
       "tabTables": "Tische",
@@ -870,6 +865,10 @@
     },
     "notifications": {
       "guestDeleted": "Gast gelöscht",
+      "guestCreated": "Gast hinzugefügt",
+      "guestUpdated": "Gast aktualisiert",
+      "tableCreated": "Tisch hinzugefügt",
+      "tableUpdated": "Tisch aktualisiert",
       "rsvpUpdated": "RSVP als {status} markiert",
       "tableDeleted": "Tisch gelöscht",
       "venueElementDeleted": "Veranstaltungselement gelöscht",

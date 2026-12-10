@@ -39,17 +39,12 @@ export function ForgotPasswordForm() {
         try {
             const supabase = await createClient();
 
-            const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+            await supabase.auth.resetPasswordForEmail(
                 values.email,
                 {
                     redirectTo: `${window.location.origin}/api/auth/callback?next=/admin/reset-password`,
                 },
             );
-
-            if (resetError) {
-                setError(t("unexpectedError"));
-                return;
-            }
 
             setSuccess(true);
         } catch {

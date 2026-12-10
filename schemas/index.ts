@@ -1,3 +1,5 @@
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-limits";
+import { locales } from "@/lib/i18n";
 import { z } from "zod";
 
 import { ADDON_IDS, PLAN_IDS } from "@/lib/plans";
@@ -11,7 +13,7 @@ const ACCEPTED_IMAGE_TYPES = [
     "image/heif",
 ];
 
-const MAX_FILE_SIZE_BYTES = Number(process.env.MAX_FILE_SIZE_MB ?? 10);
+const MAX_FILE_SIZE_BYTES = MAX_UPLOAD_BYTES;
 
 export const uploadFormSchema = z.object({
     guestName: z
@@ -143,7 +145,7 @@ export const tableSchema = z
     .object({
         number: z.number().min(1, "validation.required"),
 
-        seats: z.number().min(1, "validation.required"),
+        seats: z.number().int().min(1, "validation.required").max(300),
 
         label: z.string().optional(),
 
@@ -173,7 +175,9 @@ export const tableSchema = z
 
 export type TableFormValues = z.infer<typeof tableSchema>;
 
-export const createWeddingSchema = z
+const reservedWeddingSlugs = new Set<string>([...locales, "admin", "couple", "gallery", "demo", "success", "api", "privacy"]);
+
+const weddingFields = z
     .object({
         groom_name: z
             .string()
@@ -201,7 +205,8 @@ export const createWeddingSchema = z
             .trim()
             .min(3, "validation.minThreeChars")
             .max(60, "validation.maxSixtyChars")
-            .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "validation.invalidSlug"),
+            .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "validation.invalidSlug")
+            .refine((slug) => !reservedWeddingSlugs.has(slug), "validation.invalidSlug"),
 
         wedding_date: z.string().min(1, "validation.required"),
 
@@ -258,7 +263,11 @@ export const createWeddingSchema = z
         // single source of truth for what each one unlocks.
         plan: z.enum(PLAN_IDS).default("basic"),
         addons: z.array(z.enum(ADDON_IDS)).default([]),
-    })
+    });
+
+export const updateWeddingSchema = weddingFields.omit({ slug: true }).partial();
+
+export const createWeddingSchema = weddingFields
     .refine((data) => data.enable_find_seat || data.enable_photo_upload, {
         message: "validation.atLeastOneFunction",
         path: ["enable_find_seat"],
@@ -319,31 +328,22 @@ export const rsvpStatusEnum = z.enum(["pending", "confirmed", "declined"]);
 
 export type RsvpStatusValue = z.infer<typeof rsvpStatusEnum>;
 
-const rsvpNameSchema = z.object({
-    weddingSlug: z
-        .string()
-        .trim()
-        .min(1, "validation.required")
-        .max(60, "validation.maxSixtyChars"),
-
-    firstName: z
-        .string()
-        .trim()
-        .min(1, "validation.required")
-        .max(50, "validation.maxFiftyChars"),
-
-    lastName: z
-        .string()
-        .trim()
-        .min(1, "validation.required")
-        .max(50, "validation.maxFiftyChars"),
+const rsvpIdentitySchema = z.object({
+    weddingSlug: z.string().trim().min(1, "validation.required").max(60, "validation.maxSixtyChars"),
+    firstName: z.string().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
+    lastName: z.string().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
+    guestId: z.string().uuid().optional(),
 });
 
-export const rsvpLookupSchema = rsvpNameSchema;
+const hasGuestIdentity = ({ guestId, firstName, lastName }: z.infer<typeof rsvpIdentitySchema>) =>
+    Boolean(guestId || (firstName && lastName));
+
+export const rsvpLookupSchema = rsvpIdentitySchema.refine(hasGuestIdentity, "Provide a guest ID or full name");
 
 export type RsvpLookupInput = z.infer<typeof rsvpLookupSchema>;
 
-export const rsvpUpdateSchema = rsvpNameSchema.extend({
+export const rsvpUpdateSchema = rsvpIdentitySchema.extend({
+    expectedVersion: z.number().int().min(0).optional(),
     status: rsvpStatusEnum,
 
     partySize: z.preprocess(
@@ -365,12 +365,13 @@ export const rsvpUpdateSchema = rsvpNameSchema.extend({
         .max(500, "validation.messageLength")
         .optional()
         .nullable(),
-});
+}).refine(hasGuestIdentity, "Provide a guest ID or full name");
 
 export type RsvpUpdateInput = z.infer<typeof rsvpUpdateSchema>;
 
 export const rsvpManualUpdateSchema = z.object({
     guestId: z.string().uuid("validation.invalidId"),
+    expectedVersion: z.number().int().min(0).optional(),
     status: rsvpStatusEnum,
 
     partySize: z.preprocess(
@@ -414,6 +415,7 @@ export const rsvpTokenUpdateSchema = z.object({
 
     token: z.string().uuid("validation.invalidId"),
 
+    expectedVersion: z.number().int().min(0).optional(),
     status: rsvpStatusEnum,
 
     partySize: z.preprocess(

@@ -1,5 +1,7 @@
 'use client'
 
+import type { input as ZodInput } from "zod";
+
 import {useCallback, useEffect, useRef, useState,} from 'react'
 
 import {ArrowLeftRight, Camera, Check, ImageIcon, Loader2, Upload, X,} from 'lucide-react'
@@ -21,7 +23,7 @@ type UploadState =
 
 const filterOptions = [
     {
-        id: 'none',
+        id: 'normal',
         css: 'none',
     },
     {
@@ -89,7 +91,7 @@ export function UploadFormDemo() {
         handleSubmit,
         formState: {errors},
         reset,
-    } = useForm<UploadFormValues>({
+    } = useForm<ZodInput<typeof uploadFormSchema>, unknown, UploadFormValues>({
         resolver: zodResolver(
             uploadFormSchema
         ),
@@ -131,7 +133,7 @@ export function UploadFormDemo() {
 
             if (!result.success) {
                 setFileError(
-                    result.error.errors[0]
+                    result.error.issues[0]
                         ?.message ??
                     t(
                         'errors.invalidFile'
@@ -314,7 +316,7 @@ export function UploadFormDemo() {
         if (!selectedFile) {
             setFileError(
                 t(
-                    'errors.selectPhoto'
+                    'selectPhotoFirst'
                 )
             )
 
@@ -413,7 +415,7 @@ export function UploadFormDemo() {
                     <Camera className="h-4 w-4"/>
 
                     {t(
-                        'success.tryAgain'
+                        'success.uploadAnother'
                     )}
                 </button>
             </div>
@@ -538,7 +540,7 @@ export function UploadFormDemo() {
                                     onClick={
                                         clearFile
                                     }
-                                    aria-label="Remove photo"
+                                    aria-label={t('removePhoto')}
                                     className="absolute right-3 top-3 flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-md transition hover:bg-black/55"
                                 >
                                     <X className="h-4 w-4"/>
@@ -556,10 +558,10 @@ export function UploadFormDemo() {
 
                                     {isFlipped
                                         ? t(
-                                            'flip.normal'
+                                            'flipNormal'
                                         )
                                         : t(
-                                            'flip.flip'
+                                            'flipPhoto'
                                         )}
                                 </button>
                             </>
@@ -578,7 +580,7 @@ export function UploadFormDemo() {
                     <div>
                         <p className="mb-3 text-[10px] font-medium uppercase tracking-[0.18em] text-muted-foreground">
                             {t(
-                                'filters.title'
+                                'filters'
                             )}
                         </p>
 
@@ -609,7 +611,7 @@ export function UploadFormDemo() {
                                         )}
                                     >
                                         {t(
-                                            `filters.${filter.id}`
+                                            filter.id
                                         )}
                                     </button>
                                 )
@@ -667,7 +669,7 @@ export function UploadFormDemo() {
                         className="label-wedding"
                     >
                         {t(
-                            'guestName.label'
+                            'yourName'
                         )}
                     </label>
 
@@ -678,7 +680,7 @@ export function UploadFormDemo() {
                         id="guestName"
                         type="text"
                         placeholder={t(
-                            'guestName.placeholder'
+                            'yourNamePlaceholder'
                         )}
                         className="input-wedding"
                         maxLength={100}
@@ -705,7 +707,7 @@ export function UploadFormDemo() {
                         className="label-wedding"
                     >
                         {t(
-                            'message.label'
+                            'message'
                         )}
                     </label>
 
@@ -715,7 +717,7 @@ export function UploadFormDemo() {
                         )}
                         id="message"
                         placeholder={t(
-                            'message.placeholder'
+                            'messagePlaceholder'
                         )}
                         className="input-wedding resize-none"
                         rows={3}
@@ -736,27 +738,6 @@ export function UploadFormDemo() {
                     )}
                 </div>
 
-                {/* Privacy */}
-                <div className="flex items-start gap-3 rounded-2xl border border-border/60 bg-secondary/40 p-4">
-                    <input
-                        {...register(
-                            'isPublic'
-                        )}
-                        type="checkbox"
-                        id="isPublic"
-                        className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-border accent-[hsl(var(--primary))]"
-                        disabled={
-                            isLoading
-                        }
-                    />
-
-                    <label
-                        htmlFor="isPublic"
-                        className="cursor-pointer select-none text-xs leading-5 text-muted-foreground"
-                    >
-                        {t('privacy')}
-                    </label>
-                </div>
             </div>
 
             {/* UPLOAD PROGRESS */}
@@ -776,10 +757,10 @@ export function UploadFormDemo() {
                             {uploadState ===
                             'compressing'
                                 ? t(
-                                    'progress.optimizing'
+                                    'optimizing'
                                 )
                                 : t(
-                                    'progress.uploading'
+                                    'uploading'
                                 )}
                         </p>
 
@@ -806,17 +787,17 @@ export function UploadFormDemo() {
                         {uploadState ===
                         'compressing'
                             ? t(
-                                'progress.optimizing'
+                                'optimizing'
                             )
                             : t(
-                                'progress.uploading'
+                                'uploading'
                             )}
                     </>
                 ) : (
                     <>
                         <Upload className="h-4 w-4"/>
 
-                        {t('submit')}
+                        {t('sendPhoto')}
                     </>
                 )}
             </button>

@@ -1,83 +1,27 @@
-import {timingSafeEqual} from 'node:crypto'
-import {NextResponse} from 'next/server'
-import {createServiceClient} from '@/lib/supabase/server'
+import { NextResponse } from "next/server";
+import { expireDueWeddingAlbums } from "@/lib/photo-retention";
+import { hasCronSecret } from "@/lib/cron-auth";
+import { createServiceClient } from "@/lib/supabase/server";
+import { drainAbandonedUploads, drainStorageDeletions } from "@/lib/storage-deletions";
 
-function safeEqual(left: string, right: string) {
-    const leftBuffer = Buffer.from(left)
-    const rightBuffer = Buffer.from(right)
-    if (leftBuffer.length !== rightBuffer.length) return false
-    return timingSafeEqual(leftBuffer, rightBuffer)
-}
+export const maxDuration = 60;
 
 export async function GET(request: Request) {
-    const cronSecret = process.env.CRON_SECRET
-
-    // Fail closed: never compare against "Bearer undefined" if the
-    // secret was not configured for this deployment.
-    if (!cronSecret) {
-        console.error('CRON_SECRET is not configured; refusing request')
-        return NextResponse.json({error: 'Unauthorized'}, {status: 401})
+    if (!hasCronSecret(request, process.env.CRON_SECRET)) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const authHeader = request.headers.get('authorization') ?? ''
-    if (!safeEqual(authHeader, `Bearer ${cronSecret}`)) {
-        return NextResponse.json({error: 'Unauthorized'}, {status: 401})
+    const service = createServiceClient();
+    const deadline = Date.now() + 35_000;
+    try {
+        const deleted = await expireDueWeddingAlbums(service, deadline);
+        const { error: pruneError } = await service.rpc("prune_wedora_rate_limits");
+        if (pruneError) console.error("Unable to prune rate limits", pruneError.code);
+        const storageObjectsRemoved = await drainStorageDeletions(service);
+        await drainAbandonedUploads(service);
+        return NextResponse.json({ deleted, storageObjectsRemoved }, { headers: { "Cache-Control": "no-store" } });
+    } catch (error) {
+        console.error("Photo retention did not complete", error instanceof Error ? error.message : "Unknown error");
+        return NextResponse.json({ error: "Photo retention failed" }, { status: 500 });
     }
-
-    const supabase = createServiceClient()
-
-    const {data: weddings, error: weddingsError} = await supabase
-        .from('weddings')
-        .select('id, wedding_date, wedding_settings(photo_retention_days)')
-
-    if (weddingsError) {
-        return NextResponse.json({error: weddingsError.message}, {status: 500})
-    }
-
-    const now = new Date()
-    let totalDeleted = 0
-    const results: { weddingId: string; deletedCount: number; error?: string }[] = []
-
-    for (const wedding of weddings ?? []) {
-        const retentionDays = wedding.wedding_settings?.photo_retention_days ?? 90
-        if (!wedding.wedding_date) continue
-
-        const expiryDate = new Date(wedding.wedding_date)
-        expiryDate.setDate(expiryDate.getDate() + retentionDays)
-
-        if (now < expiryDate) continue
-
-        const {data: photos, error: photosError} = await supabase
-            .from('photos')
-            .select('id, original_path, thumbnail_path')
-            .eq('wedding_id', wedding.id)
-
-        if (photosError || !photos || photos.length === 0) continue
-
-        const originalPaths = photos.map((p) => p.original_path)
-        const thumbnailPaths = photos.map((p) => p.thumbnail_path)
-
-        await supabase.storage.from('photos').remove(originalPaths)
-        await supabase.storage.from('thumbnails').remove(thumbnailPaths)
-
-        const {error: deleteError} = await supabase
-            .from('photos')
-            .delete()
-            .eq('wedding_id', wedding.id)
-
-        if (deleteError) {
-            results.push({weddingId: wedding.id, deletedCount: 0, error: deleteError.message})
-            continue
-        }
-
-        totalDeleted += photos.length
-        results.push({weddingId: wedding.id, deletedCount: photos.length})
-    }
-
-    return NextResponse.json({
-        success: true,
-        totalDeleted,
-        weddingsProcessed: results.length,
-        results,
-    })
 }

@@ -1,9 +1,6 @@
 import {getTranslations} from 'next-intl/server';
 import {generateWeddingTheme} from '@/lib/theme';
-import {getWeddingBySlug} from '@/actions/wedding';
-import {notFound} from 'next/navigation';
-
-const DEMO_WEDDING_SLUG = 'sara-drilon';
+import {demoWedding} from '@/lib/demo-wedding';
 
 export default async function DemoLayout({
                                              children
@@ -12,13 +9,7 @@ export default async function DemoLayout({
 }) {
     const t = await getTranslations('wedding');
 
-    const wedding = await getWeddingBySlug(DEMO_WEDDING_SLUG);
-
-    if (!wedding || !wedding.wedding_settings) {
-        notFound();
-    }
-
-    const themeHue = wedding.wedding_settings.theme_hue ?? 355;
+    const themeHue = demoWedding.wedding_settings.theme_hue;
     const theme = generateWeddingTheme(themeHue);
 
     const cssVars = Object.entries(theme)

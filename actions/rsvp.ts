@@ -1,18 +1,16 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
+import { revalidateTag, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { generateRsvpApiKey } from "@/lib/rsvp-auth";
-import { getGuestByToken } from "@/actions/seating";
+import { generateRsvpApiKey, RsvpApiError } from "@/lib/rsvp-auth";
+import { getGuestByToken } from "@/lib/public-seating";
 import { getWeddingEntitlements } from "@/lib/plans";
-import {
-    getWeddingNotificationEmails,
-    rsvpNotificationEmail,
-    sendEmail,
-} from "@/lib/email";
+import { headers } from "next/headers";
+import { recordRsvp } from "@/lib/guest-rsvp";
+import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
 import {
     rsvpApiKeyLabelSchema,
     rsvpManualUpdateSchema,
@@ -82,7 +80,7 @@ async function requireWeddingAccess(
     const { data: wedding, error } = await query.maybeSingle();
 
     if (error) {
-        throw new Error(error.message);
+        throw new Error("Unable to verify wedding access");
     }
 
     if (!wedding) {
@@ -186,7 +184,7 @@ export async function createRsvpApiKeyAction(
 
         return {
             success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete RSVP request",
         };
     }
 }
@@ -232,7 +230,7 @@ export async function listRsvpApiKeysAction(weddingId: string): Promise<{
 
         return {
             keys: [],
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete RSVP request",
         };
     }
 }
@@ -270,231 +268,56 @@ export async function revokeRsvpApiKeyAction(
 
         return {
             success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete RSVP request",
         };
     }
 }
 
-/*
- * ============================================
- * MANUAL OVERRIDE
- *
- * Lets an admin/owner set a guest's RSVP directly from inside Wedora
- * (e.g. a phone call or a paper reply), independent of the external API.
- * ============================================
- */
-export async function updateGuestRsvpAction(
-    weddingId: string,
-    input: RsvpManualUpdateInput,
-): Promise<{ success: boolean; error?: string }> {
+type RsvpResult = { success: boolean; error?: string; version?: number; respondedAt?: string | null };
+
+export async function updateGuestRsvpAction(weddingId: string, input: RsvpManualUpdateInput): Promise<RsvpResult> {
+    const parsed = rsvpManualUpdateSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: "Invalid RSVP data" };
+
+    const { supabase, weddingId: id, user } = await requireWeddingAccess(weddingId);
     try {
-        const parsed = rsvpManualUpdateSchema.safeParse(input);
-
-        if (!parsed.success) {
-            return {
-                success: false,
-                error: `Invalid input: ${parsed.error.errors[0]?.message ?? ""}`,
-            };
-        }
-
-        const { supabase, weddingId: id } = await requireWeddingAccess(weddingId);
-
-        const { data, error } = await supabase
-            .from("guests")
-            .update({
-                rsvp_status: parsed.data.status,
-                rsvp_party_size: parsed.data.partySize ?? null,
-                rsvp_note: parsed.data.note ? parsed.data.note : null,
-                rsvp_responded_at: new Date().toISOString(),
-                rsvp_source: "admin",
-                rsvp_updated_by_key_id: null,
-            })
-            .eq("id", parsed.data.guestId)
-            .eq("wedding_id", id)
-            .select("id")
-            .maybeSingle();
-
-        if (error) {
-            console.error("Manual RSVP update failed:", error);
-
-            return { success: false, error: "Failed to update RSVP" };
-        }
-
-        if (!data) {
-            return { success: false, error: "Guest not found" };
-        }
-
-        revalidateTag(`guests-${id}`, "max");
-
-        return { success: true };
-    } catch (error) {
-        console.error("Update guest RSVP action failed:", error);
-
-        return {
-            success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
-        };
-    }
-}
-
-/*
- * ============================================
- * COUPLE NOTIFICATIONS
- *
- * Fired only from guest-initiated RSVP paths (personal link here, and
- * POST /api/public/rsvp) -- never from updateGuestRsvpAction() above,
- * since the admin already knows about their own manual change.
- *
- * Awaited rather than fire-and-forget: this project's server actions
- * don't have a supported way to keep work running past the action's
- * return (no queue/background-job primitive here), so a truly
- * detached call risks being cut off before it completes. A call to
- * Resend is fast, and sendEmail() itself never throws or rejects, so
- * awaiting it adds negligible latency while guaranteeing it runs.
- * ============================================
- */
-type ServiceClient = ReturnType<typeof createServiceClient>;
-
-async function notifyCoupleOfGuestRsvp(
-    service: ServiceClient,
-    weddingId: string,
-    guestName: string,
-    status: "pending" | "confirmed" | "declined",
-    partySize: number | null | undefined,
-): Promise<void> {
-    try {
-        const { data: wedding, error } = await service
-            .from("weddings")
-            .select("groom_name, bride_name, groom_email, bride_email")
-            .eq("id", weddingId)
-            .maybeSingle();
-
-        if (error || !wedding) {
-            console.error("RSVP notification wedding lookup failed:", error);
-
-            return;
-        }
-
-        const recipients = getWeddingNotificationEmails(wedding);
-
-        if (recipients.length === 0) {
-            return;
-        }
-
-        const weddingName = [wedding.groom_name, wedding.bride_name]
-            .filter(Boolean)
-            .join(" & ");
-
-        const { subject, html } = rsvpNotificationEmail({
-            weddingName: weddingName || "your wedding",
-            guestName,
-            status,
-            partySize,
+        const result = await recordRsvp(supabase, {
+            p_wedding_id: id, p_guest_id: parsed.data.guestId, p_status: parsed.data.status,
+            p_party_size: parsed.data.partySize ?? null, p_note: parsed.data.note ?? null,
+            p_source: "admin", p_actor_user_id: user.id, p_actor_key_id: null, p_token: null,
+            p_expected_version: parsed.data.expectedVersion ?? null,
         });
-
-        await sendEmail({ to: recipients, subject, html });
+        updateTag(`guests-${id}`);
+        return { success: true, version: result.rsvp_version, respondedAt: result.rsvp_responded_at };
     } catch (error) {
-        console.error("RSVP notification failed:", error);
+        return { success: false, error: error instanceof RsvpApiError ? error.message : "Unable to update RSVP" };
     }
 }
 
-/*
- * ============================================
- * PUBLIC PERSONAL LINK SUBMISSION
- *
- * Lets a guest submit their own RSVP from their personal link
- * (/{locale}/{slug}/g/{token} -- see app/[locale]/[slug]/g/[token]/page.tsx
- * and actions/seating.ts#getGuestByToken), no login and no API key
- * required.
- *
- * This is the same three fields (status/partySize/note) and the same
- * `guests` update shape as updateGuestRsvpAction() above and the
- * POST /api/public/rsvp route below -- only the caller and how the
- * guest is identified differ, so all three end up writing the exact
- * same columns. Authorization is delegated entirely to
- * getGuestByToken(): it re-applies the same public-access gate
- * (wedding_settings.enable_find_seat) getGuests()/the find-seat page
- * use, and only an exact guest_token match resolves a guest at all --
- * this action never trusts a bare guestId the way the admin path does.
- * ============================================
- */
-export async function submitGuestRsvpByTokenAction(
-    input: RsvpTokenUpdateInput,
-): Promise<{ success: boolean; error?: string }> {
+export async function submitGuestRsvpByTokenAction(input: RsvpTokenUpdateInput): Promise<RsvpResult> {
+    const parsed = rsvpTokenUpdateSchema.safeParse(input);
+    if (!parsed.success) return { success: false, error: "Invalid RSVP data" };
+    const { token, weddingSlug, status, partySize, note, expectedVersion } = parsed.data;
+    const service = createServiceClient();
+    const source = getTrustedClientIp(await headers()) ?? "shared";
     try {
-        const parsed = rsvpTokenUpdateSchema.safeParse(input);
-
-        if (!parsed.success) {
-            return {
-                success: false,
-                error: `Invalid input: ${parsed.error.errors[0]?.message ?? ""}`,
-            };
+        if (await consumeRequestBudget(service, `rsvp:personal-source:${source}`, 30, 60)) {
+            return { success: false, error: "Please wait before submitting again" };
         }
-
-        const resolved = await getGuestByToken(
-            parsed.data.weddingSlug,
-            parsed.data.token,
-        );
-
-        if (!resolved) {
-            // Deliberately the same generic message regardless of why
-            // resolution failed (bad token, wedding not found, public
-            // access disabled) -- see getGuestByToken()'s doc comment.
-            return { success: false, error: "Guest not found" };
+        const resolved = await getGuestByToken(weddingSlug, token);
+        if (!resolved) return { success: false, error: "Guest not found" };
+        if (await consumeRequestBudget(service, `rsvp:personal-guest:${resolved.guest.id}`, 6, 60)) {
+            return { success: false, error: "Please wait before submitting again" };
         }
-
-        const service = createServiceClient();
-
-        const { data, error } = await service
-            .from("guests")
-            .update({
-                rsvp_status: parsed.data.status,
-                rsvp_party_size: parsed.data.partySize ?? null,
-                rsvp_note: parsed.data.note ? parsed.data.note : null,
-                rsvp_responded_at: new Date().toISOString(),
-                rsvp_source: "find_seat",
-                rsvp_updated_by_key_id: null,
-            })
-            .eq("id", resolved.guest.id)
-            .eq("wedding_id", resolved.weddingId)
-            .eq("guest_token", parsed.data.token)
-            .select("id")
-            .maybeSingle();
-
-        if (error) {
-            console.error("Personal-link RSVP update failed:", error);
-
-            return { success: false, error: "Failed to update RSVP" };
-        }
-
-        if (!data) {
-            return { success: false, error: "Guest not found" };
-        }
-
-        try {
-            revalidateTag(`guests-${resolved.weddingId}`, "max");
-        } catch (revalidateError) {
-            console.error(
-                "Personal-link RSVP cache revalidation failed:",
-                revalidateError,
-            );
-        }
-
-        await notifyCoupleOfGuestRsvp(
-            service,
-            resolved.weddingId,
-            `${resolved.guest.first_name} ${resolved.guest.last_name}`,
-            parsed.data.status,
-            parsed.data.partySize,
-        );
-
-        return { success: true };
+        const result = await recordRsvp(service, {
+            p_wedding_id: resolved.weddingId, p_guest_id: resolved.guest.id, p_status: status,
+            p_party_size: partySize ?? null, p_note: note ?? null, p_source: "find_seat",
+            p_actor_user_id: null, p_actor_key_id: null, p_token: token,
+            p_expected_version: expectedVersion ?? resolved.guest.rsvp_version,
+        });
+        updateTag(`guests-${resolved.weddingId}`);
+        return { success: true, version: result.rsvp_version, respondedAt: result.rsvp_responded_at };
     } catch (error) {
-        console.error("Submit guest RSVP by token action failed:", error);
-
-        return {
-            success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
-        };
+        return { success: false, error: error instanceof RsvpApiError ? error.message : "Unable to update RSVP" };
     }
 }

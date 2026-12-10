@@ -2,8 +2,7 @@ import { Camera, Heart, Image as ImageIcon } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 
-import { getGuests, getTables, getVenueElements } from "@/actions/seating";
-import { getWeddingBySlug } from "@/actions/wedding";
+import { getWeddingBySlug } from "@/lib/public-wedding";
 import { BottomNav } from "@/components/bottom-nav";
 import { HomeSearch } from "@/components/home-search";
 import { Link } from "@/lib/navigation";
@@ -27,16 +26,6 @@ export default async function HomePage({ params }: Props) {
     const t = await getTranslations("wedding");
 
     const settings = wedding.wedding_settings;
-
-    const weddingId = wedding.id;
-
-    const [guests, tables, venueElements] = settings?.enable_find_seat
-        ? await Promise.all([
-            getGuests(weddingId),
-            getTables(weddingId),
-            getVenueElements(weddingId),
-        ])
-        : [[], [], []];
 
     return (
         <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 pb-32 pt-16">
@@ -80,11 +69,7 @@ export default async function HomePage({ params }: Props) {
                 )}
 
                 {settings?.enable_find_seat && (
-                    <HomeSearch
-                        guests={guests}
-                        tables={tables}
-                        venueElements={venueElements}
-                    />
+                    <HomeSearch key={wedding.id} weddingId={wedding.id} />
                 )}
 
                 <div className="mb-10 h-px bg-gradient-to-r from-transparent via-border to-transparent" />

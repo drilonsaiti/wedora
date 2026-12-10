@@ -47,7 +47,7 @@
     "accessDeniedCouple": "Access denied. This account is not linked to a wedding.",
     "authentication": "Authentication",
     "checkEmail": "Check your email",
-    "resetLinkSent": "We've sent a password reset link to your email address.",
+    "resetLinkSent": "If an account matches this email, you’ll receive a password reset link.",
     "backToLogin": "Back to Login",
     "forgotPasswordTitle": "Forgot password?",
     "forgotPasswordDescription": "Enter your email address and we'll send you a link to reset your password.",
@@ -83,7 +83,7 @@
       "backToLogin": "Back to Login",
       "emailSent": "Email sent",
       "checkYourEmail": "Check your email",
-      "resetLinkSent": "We've sent a password reset link to your email address.",
+      "resetLinkSent": "If an account matches this email, you’ll receive a password reset link.",
       "unexpectedError": "An unexpected error occurred"
     },
     "passwordPlaceholder": "••••••••",
@@ -243,6 +243,7 @@
         "photoUpdateFailed": "The photo could not be updated. Your changes were reverted.",
         "photoDeleteFailed": "The photo could not be deleted. Nothing was changed.",
         "galleryLinkCreated": "Gallery link created",
+        "galleryLinkCreateFailed": "The gallery link could not be created. Please try again.",
         "galleryLinkCopied": "Gallery link copied",
         "galleryLinkCopyFailed": "The gallery link couldn't be copied. Please try again.",
         "galleryLinkDeleteFailed": "The gallery link couldn't be deleted. Nothing was changed.",
@@ -361,6 +362,10 @@
     },
     "notifications": {
       "guestDeleted": "Guest deleted",
+      "guestCreated": "Guest added",
+      "guestUpdated": "Guest updated",
+      "tableCreated": "Table added",
+      "tableUpdated": "Table updated",
       "rsvpUpdated": "RSVP marked as {status}",
       "tableDeleted": "Table deleted",
       "venueElementDeleted": "Venue element deleted",
@@ -445,6 +450,13 @@
     "personalLinkCopyFailed": "Failed to copy link"
   },
   "weddings": {
+    "privacy": {
+      "title": "Wedding data",
+      "export": "Export wedding data",
+      "erase": "Delete wedding",
+      "eraseDescription": "Delete the wedding {slug}, including its guest list and photos? Access closes immediately and stored files and couple accounts are queued for removal.",
+      "eraseFailed": "Unable to delete the wedding."
+    },
     "title": "Weddings",
     "newWedding": "New Wedding",
     "backToDashboard": "Back to dashboard",
@@ -622,6 +634,8 @@
     "venueMap": "Venue Map",
     "noTableDescription": "Your seat will be assigned soon",
     "upload": {
+      "demoTitle": "Try photo upload",
+      "demoDescription": "Choose a photo to try the upload form. Your photo stays on this device.",
       "maxPhotos": "You can upload up to {count} photos",
       "selectMethod": "Choose how you want to add the photo",
       "camera": "Camera",
@@ -641,7 +655,8 @@
       "yourNamePlaceholder": "e.g. Emma & Tom",
       "message": "Message (optional)",
       "messagePlaceholder": "Share a wish or memory...",
-      "isPublicLabel": "Photos are private and only seen by the couple. If you check this box, the photo may also appear in the public gallery.",
+      "isPublicLabel": "The couple and authorized wedding staff can view your upload. Select this box to allow it to appear in the shared gallery.",
+      "privacySummary": "Your photo and any name or message you include are kept for this wedding’s photo-retention period. For access or removal, contact the couple or contact@wedora.com.",
       "optimizing": "Optimizing your photo...",
       "uploading": "Uploading...",
       "uploadFailed": "Upload failed",
@@ -654,7 +669,7 @@
       "success": {
         "title": "Thank You!",
         "subtitle": "Your photo was shared successfully",
-        "description": "Your memory was received successfully. Sara & Drilon will cherish it.",
+        "description": "Your photo was received.",
         "uploadAnother": "Share another photo",
         "backHome": "Back to home"
       },
@@ -662,7 +677,7 @@
         "invalidFileTitle": "Unsupported photo",
         "invalidFile": "Choose a JPEG, PNG, WebP or HEIC image.",
         "fileTooLargeTitle": "Photo is too large",
-        "fileTooLarge": "Choose an image smaller than 10 MB.",
+        "fileTooLarge": "Choose an image up to {maxSize}.",
         "guestLimitTitle": "Upload limit reached",
         "guestLimit": "You've reached the maximum number of photos allowed from this device.",
         "weddingLimitTitle": "Gallery limit reached",
@@ -685,7 +700,7 @@
       "hint": "Search your name and see your seat on the map",
       "searchLabel": "Guest search",
       "searchPlaceholder": "Search your name...",
-      "searchHelper": "Enter at least two letters of your first or last name.",
+      "searchHelper": "Enter your first and last name.",
       "clearSearch": "Clear search",
       "resultsLabel": "Guests",
       "noResultsTitle": "Guest not found",

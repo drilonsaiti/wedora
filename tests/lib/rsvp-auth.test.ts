@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
     generateRsvpApiKey,
@@ -44,6 +44,7 @@ function makeMockService(options: {
     const apiKeyResult = options.apiKey ?? { data: null, error: null };
 
     return {
+        rpc: async () => ({ data: 0, error: null }),
         from(table: string) {
             if (table === "weddings") {
                 return {
@@ -60,7 +61,7 @@ function makeMockService(options: {
                     select: () => ({
                         eq: () => ({
                             eq: () => ({
-                                maybeSingle: async () => apiKeyResult,
+                                is: () => ({ maybeSingle: async () => apiKeyResult.data?.revoked_at ? { data: null, error: null } : apiKeyResult }),
                             }),
                         }),
                     }),
@@ -108,8 +109,11 @@ const WEDDING = {
     addons: ["rsvpApiAccess"],
 };
 
+afterEach(() => vi.unstubAllEnvs());
+
 beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv("LOGIN_RATE_LIMIT_SECRET", "review-test-secret");
 });
 
 describe("generateRsvpApiKey / hashRsvpApiKey", () => {
@@ -213,30 +217,14 @@ describe("resolveRsvpApiActor", () => {
         expect(actor.apiKeyId).toBe("key-2");
     });
 
-    it("accepts a valid key via the ?api_key= query parameter when there is no header at all", async () => {
-        const { raw, hash } = generateRsvpApiKey();
-
-        mockService({
-            wedding: { data: WEDDING, error: null },
-            apiKey: {
-                data: {
-                    id: "key-3",
-                    wedding_id: WEDDING.id,
-                    key_hash: hash,
-                    revoked_at: null,
-                },
-                error: null,
-            },
-        });
-
-        const actor = await resolveRsvpApiActor(
-            requestWith({
-                url: `https://wedora.test/api/public/rsvp?weddingSlug=${WEDDING.slug}&api_key=${raw}`,
-            }),
-            WEDDING.slug,
-        );
-
-        expect(actor.apiKeyId).toBe("key-3");
+    it("refuses credentials supplied in the query string", async () => {
+        const { raw } = generateRsvpApiKey();
+        const { searchParams } = new URL("https://wedora.test");
+        searchParams.set("api_key", raw);
+        await expect(resolveRsvpApiActor(requestWith({
+            url: "https://wedora.test/api/public/rsvp?" + searchParams.toString(),
+        }), WEDDING.slug)).rejects.toMatchObject({ status: 401, code: "MISSING_API_KEY" });
+        expect(createServiceClient).not.toHaveBeenCalled();
     });
 
     it("prefers the Authorization header over X-Api-Key when both are present", async () => {
@@ -304,7 +292,7 @@ describe("resolveRsvpApiActor", () => {
         });
     });
 
-    it("rejects an unknown wedding slug with 404, not a database error", async () => {
+    it("gives the same rejection for an unknown wedding and an invalid key", async () => {
         const { raw } = generateRsvpApiKey();
 
         mockService({ wedding: { data: null, error: null } });
@@ -314,7 +302,7 @@ describe("resolveRsvpApiActor", () => {
                 requestWith({ headers: { authorization: `Bearer ${raw}` } }),
                 "no-such-wedding",
             ),
-        ).rejects.toMatchObject({ status: 404, code: "WEDDING_NOT_FOUND" });
+        ).rejects.toMatchObject({ status: 401, code: "INVALID_API_KEY" });
     });
 
     it("rejects a well-formed but wrong key with 401 INVALID_API_KEY", async () => {

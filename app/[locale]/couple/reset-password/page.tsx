@@ -41,7 +41,7 @@ export default async function CoupleResetPasswordPage() {
                         />
 
                         <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-              {t("resetPasswordEyebrow")}
+                            {t("resetPassword")}
             </span>
                     </div>
 

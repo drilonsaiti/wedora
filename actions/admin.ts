@@ -1,11 +1,17 @@
 "use server";
 
+import { z } from "zod";
+import { randomBytes } from "node:crypto";
+import { hasCanonicalPhotoPaths } from "@/lib/photo-paths";
+import { drainStorageDeletions } from "@/lib/storage-deletions";
+
 import { revalidatePath, revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import type { User } from "@supabase/supabase-js";
 
+import { hasCoupleAccess } from "@/lib/couple-access";
 import { photoUpdateSchema } from "@/schemas";
 import type { PhotoUpdate } from "@/types/database";
 import { getWeddingEntitlements, type WeddingEntitlements } from "@/lib/plans";
@@ -16,7 +22,6 @@ type PhotoActor = {
     user: User;
     supabase: ReturnType<typeof createServiceClient>;
     isAdmin: boolean;
-    coupleWeddingId?: string;
 };
 
 /*
@@ -50,17 +55,10 @@ async function getPhotoActor(): Promise<PhotoActor> {
         throw new Error("Failed to verify access");
     }
 
-    const metadata = user.app_metadata as {
-        role?: string;
-        wedding_id?: string;
-    };
-
     return {
         user,
         supabase,
         isAdmin: Boolean(admin),
-        coupleWeddingId:
-            metadata.role === "couple" ? metadata.wedding_id : undefined,
     };
 }
 
@@ -74,6 +72,7 @@ async function requireWeddingPhotoAccess(
     entitlements: WeddingEntitlements;
 }
 > {
+    z.string().uuid().parse(weddingId);
     const context = actor ?? (await getPhotoActor());
 
     const { user, supabase } = context;
@@ -106,30 +105,8 @@ async function requireWeddingPhotoAccess(
         };
     }
 
-    /* Assigned couple */
-    if (context.coupleWeddingId === weddingId) {
-        const { data: settings, error: settingsError } = await supabase
-            .from("wedding_settings")
-            .select("enable_couple_login")
-            .eq("wedding_id", weddingId)
-            .maybeSingle();
-
-        if (settingsError) {
-            console.error("Couple settings lookup failed:", settingsError);
-
-            throw new Error("Failed to verify couple access");
-        }
-
-        if (!settings?.enable_couple_login) {
-            throw new Error("Couple access disabled");
-        }
-
-        return {
-            ...context,
-            weddingId,
-            role: "couple",
-            entitlements,
-        };
+    if (await hasCoupleAccess(supabase, user, weddingId)) {
+        return { ...context, weddingId, role: "couple", entitlements };
     }
 
     /* Wedding owner */
@@ -150,6 +127,7 @@ async function requirePhotoAccess(
     expectedWeddingId?: string,
     actor?: PhotoActor,
 ) {
+    z.string().uuid().parse(photoId);
     const context = actor ?? (await getPhotoActor());
 
     const { data: photo, error: photoError } = await context.supabase
@@ -158,6 +136,7 @@ async function requirePhotoAccess(
             `
                 id,
                 wedding_id,
+                event_id,
                 original_path,
                 thumbnail_path
             `,
@@ -171,7 +150,7 @@ async function requirePhotoAccess(
         throw new Error("Failed to load photo");
     }
 
-    if (!photo) {
+    if (!photo || !hasCanonicalPhotoPaths(photo)) {
         throw new Error("Photo not found");
     }
 
@@ -196,6 +175,7 @@ async function requirePhotoPathAccess(
     let query = actor.supabase.from("photos").select(`
                 id,
                 wedding_id,
+                event_id,
                 original_path,
                 thumbnail_path
             `);
@@ -213,7 +193,7 @@ async function requirePhotoPathAccess(
         throw new Error("Failed to load photo");
     }
 
-    if (!photo) {
+    if (!photo || !hasCanonicalPhotoPaths(photo)) {
         throw new Error("Photo not found");
     }
 
@@ -320,7 +300,7 @@ export async function updatePhotoAction(
 
         return {
             success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -333,7 +313,7 @@ export async function deletePhotoAction(
     error?: string;
 }> {
     try {
-        const { supabase, photo } = await requirePhotoAccess(id, weddingId);
+        const { supabase } = await requirePhotoAccess(id, weddingId);
 
         /*
          * Delete the DB row first.
@@ -366,25 +346,9 @@ export async function deletePhotoAction(
             };
         }
 
-        const [originalCleanup, thumbnailCleanup] = await Promise.all([
-            supabase.storage.from("photos").remove([photo.original_path]),
-
-            supabase.storage.from("thumbnails").remove([photo.thumbnail_path]),
-        ]);
-
-        if (originalCleanup.error || thumbnailCleanup.error) {
-            /*
-             * DB delete already succeeded. The user-facing
-             * delete is complete; log orphan cleanup failures
-             * instead of pretending the photo still exists.
-             */
-            console.error("Photo storage cleanup incomplete:", {
-                original: originalCleanup.error,
-                thumbnail: thumbnailCleanup.error,
-                photoId: id,
-                weddingId,
-            });
-        }
+        // The row deletion transaction enqueues both object keys.
+        try { await drainStorageDeletions(supabase); }
+        catch { console.error("Photo deletion will retry via the storage queue"); }
 
         revalidateWeddingPhotos(weddingId);
 
@@ -396,7 +360,7 @@ export async function deletePhotoAction(
 
         return {
             success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -414,6 +378,9 @@ export async function getSignedUrlAction(
     error?: string;
 }> {
     try {
+        if (!z.enum(["photos", "thumbnails"]).safeParse(bucket).success || typeof path !== "string" || path.length > 128) {
+            return { error: "Invalid photo reference" };
+        }
         const { supabase } = await requirePhotoPathAccess(path, bucket);
 
         const { data, error } = await supabase.storage
@@ -503,7 +470,7 @@ export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
     error?: string;
 }> {
     try {
-        const uniqueIds = Array.from(new Set(photoIds.filter(Boolean)));
+        const uniqueIds = [...new Set(z.array(z.string().uuid()).max(100).parse(photoIds))];
 
         if (uniqueIds.length === 0) {
             return {
@@ -526,6 +493,7 @@ export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
                 `
                     id,
                     wedding_id,
+                    event_id,
                     original_path,
                     thumbnail_path
                 `,
@@ -547,6 +515,8 @@ export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
                 error: "One or more photos were not found",
             };
         }
+
+        if (!photos.every(hasCanonicalPhotoPaths)) return { urls: {}, error: "Invalid photo reference" };
 
         const weddingIds = Array.from(
             new Set(photos.map((photo) => photo.wedding_id)),
@@ -621,7 +591,7 @@ export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
 
         return {
             urls: {},
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -650,6 +620,11 @@ export async function getPhotosAction(
             };
         }
 
+        const from = z.number().int().min(0).max(100_000).parse(offset ?? 0);
+        const pageSize = z.number().int().min(1).max(100).parse(limit ?? 50);
+        filters = z.object({ favourite: z.boolean().optional(), hidden: z.boolean().optional(),
+            approved: z.boolean().optional() }).optional().parse(filters);
+
         const { supabase } = await requireWeddingPhotoAccess(weddingId);
 
         let query = supabase
@@ -658,9 +633,8 @@ export async function getPhotosAction(
                 count: "exact",
             })
             .eq("wedding_id", weddingId)
-            .order("created_at", {
-                ascending: false,
-            });
+            .order("created_at", { ascending: false }).order("id", { ascending: false })
+            .range(from, from + pageSize - 1);
 
         if (filters?.favourite !== undefined) {
             query = query.eq("favourite", filters.favourite);
@@ -672,14 +646,6 @@ export async function getPhotosAction(
 
         if (filters?.approved !== undefined) {
             query = query.eq("approved", filters.approved);
-        }
-
-        if (limit !== undefined) {
-            const from = Math.max(0, offset ?? 0);
-
-            const safeLimit = Math.min(Math.max(1, limit), 100);
-
-            query = query.range(from, from + safeLimit - 1);
         }
 
         const { data, error, count } = await query;
@@ -704,7 +670,7 @@ export async function getPhotosAction(
         return {
             photos: [],
             total: 0,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -731,6 +697,10 @@ export async function createGalleryTokenAction(
     error?: string;
 }> {
     try {
+        opts = z.object({ weddingId: z.string().uuid(), eventId: z.string().uuid().optional(),
+            label: z.string().trim().max(80).optional(), showMessages: z.boolean().optional(),
+            expiresInDays: z.number().int().min(1).max(365).optional(),
+            photoFilter: z.enum(["all", "favourites"]).optional() }).parse(opts);
         const { user, supabase, weddingId, entitlements } =
             await requireWeddingPhotoAccess(opts.weddingId);
 
@@ -775,13 +745,13 @@ export async function createGalleryTokenAction(
             eventId = event.id;
         }
 
-        const expiresAt = opts.expiresInDays
-            ? new Date(Date.now() + opts.expiresInDays * 86_400_000).toISOString()
-            : null;
+        const days = z.number().int().min(1).max(365).parse(opts.expiresInDays ?? 30);
+        const expiresAt = new Date(Date.now() + days * 86_400_000).toISOString();
 
         const { data, error } = await supabase
             .from("gallery_tokens")
             .insert({
+                token: randomBytes(24).toString("base64url"),
                 event_id: eventId,
                 label: opts.label ?? null,
                 show_messages: opts.showMessages ?? true,
@@ -811,7 +781,7 @@ export async function createGalleryTokenAction(
         console.error("Create gallery token action failed:", error);
 
         return {
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -864,7 +834,7 @@ export async function listGalleryTokensAction(weddingId: string): Promise<{
 
         return {
             tokens: [],
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }
@@ -938,7 +908,7 @@ export async function deleteGalleryTokenAction(
 
         return {
             success: false,
-            error: error instanceof Error ? error.message : "Unexpected error",
+            error: "Unable to complete photo request",
         };
     }
 }

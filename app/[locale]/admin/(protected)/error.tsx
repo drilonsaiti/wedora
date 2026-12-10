@@ -18,7 +18,8 @@ export default function AdminError({
                                        error,
                                        reset,
                                    }: AdminErrorProps) {
-    const t = useTranslations('errors.admin')
+    const t = useTranslations('errors.public')
+    const weddings = useTranslations('weddings')
 
     useEffect(() => {
         console.error(
@@ -95,7 +96,7 @@ export default function AdminError({
                                 strokeWidth={1.7}
                             />
 
-                            {t('dashboard')}
+                            {weddings('backToDashboard')}
                         </Link>
                     </div>
 

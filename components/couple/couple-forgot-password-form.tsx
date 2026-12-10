@@ -39,17 +39,12 @@ export function CoupleForgotPasswordForm() {
         try {
             const supabase = await createClient();
 
-            const { error: resetError } = await supabase.auth.resetPasswordForEmail(
+            await supabase.auth.resetPasswordForEmail(
                 values.email,
                 {
                     redirectTo: `${window.location.origin}/api/auth/callback?next=/couple/reset-password`,
                 },
             );
-
-            if (resetError) {
-                setError(t("unexpectedError"));
-                return;
-            }
 
             setSuccess(true);
         } catch {
@@ -73,15 +68,15 @@ export function CoupleForgotPasswordForm() {
                 </div>
 
                 <p className="mb-3 text-[10px] font-medium uppercase tracking-[0.2em] text-[hsl(var(--primary))]">
-                    {t("success.eyebrow")}
+                    {t("emailSent")}
                 </p>
 
                 <h2 className="font-serif text-3xl font-light tracking-[-0.02em] text-foreground">
-                    {t("success.title")}
+                    {t("checkYourEmail")}
                 </h2>
 
                 <p className="mx-auto mt-3 max-w-xs text-sm leading-6 text-muted-foreground">
-                    {t("success.description")}
+                    {t("resetLinkSent")}
                 </p>
 
                 <Link
@@ -150,7 +145,7 @@ export function CoupleForgotPasswordForm() {
                     <>
                         <Loader2 className="h-4 w-4 animate-spin" />
 
-                        {t("sending")}
+                        {t("sendingLink")}
                     </>
                 ) : (
                     <>

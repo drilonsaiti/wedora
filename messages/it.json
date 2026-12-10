@@ -46,7 +46,7 @@
     "accessDenied": "Accesso negato. Questo account non è un amministratore.",
     "authentication": "Autenticazione",
     "checkEmail": "Controlla la tua email",
-    "resetLinkSent": "Abbiamo inviato un link per reimpostare la password al tuo indirizzo email.",
+    "resetLinkSent": "Se a questo indirizzo email è associato un account, riceverai un link per reimpostare la password.",
     "backToLogin": "Torna all'accesso",
     "forgotPasswordTitle": "Password dimenticata?",
     "forgotPasswordDescription": "Inserisci il tuo indirizzo email e ti invieremo un link per reimpostare la password.",
@@ -87,7 +87,7 @@
       "backToLogin": "Torna all'accesso",
       "emailSent": "Email inviata",
       "checkYourEmail": "Controlla la tua email",
-      "resetLinkSent": "Abbiamo inviato un link per reimpostare la password al tuo indirizzo email.",
+      "resetLinkSent": "Se a questo indirizzo email è associato un account, riceverai un link per reimpostare la password.",
       "unexpectedError": "Si è verificato un errore imprevisto"
     },
     "passwordPlaceholder": "••••••••",
@@ -244,6 +244,7 @@
         "photoUpdateFailed": "Impossibile aggiornare la foto. Le modifiche sono state annullate.",
         "photoDeleteFailed": "Impossibile eliminare la foto. Nulla è stato modificato.",
         "galleryLinkCreated": "Link della galleria creato",
+        "galleryLinkCreateFailed": "Non è stato possibile creare il link alla galleria. Riprova.",
         "galleryLinkCopied": "Link della galleria copiato",
         "galleryLinkCopyFailed": "Impossibile copiare il link della galleria. Riprova.",
         "galleryLinkDeleteFailed": "Impossibile eliminare il link della galleria. Nulla è stato modificato.",
@@ -361,6 +362,10 @@
     },
     "notifications": {
       "guestDeleted": "Invitato eliminato",
+      "guestCreated": "Ospite aggiunto",
+      "guestUpdated": "Ospite aggiornato",
+      "tableCreated": "Tavolo aggiunto",
+      "tableUpdated": "Tavolo aggiornato",
       "rsvpUpdated": "RSVP contrassegnato come {status}",
       "tableDeleted": "Tavolo eliminato",
       "venueElementDeleted": "Elemento location eliminato",
@@ -445,6 +450,13 @@
     "personalLinkCopyFailed": "Impossibile copiare il link"
   },
   "weddings": {
+    "privacy": {
+      "title": "Dati del matrimonio",
+      "export": "Esporta i dati",
+      "erase": "Elimina il matrimonio",
+      "eraseDescription": "Eliminare il matrimonio {slug}, la lista degli invitati e le foto? L’accesso termina subito. I file e gli account della coppia vengono messi in coda per l’eliminazione.",
+      "eraseFailed": "Impossibile eliminare il matrimonio."
+    },
     "title": "Matrimoni",
     "newWedding": "Nuovo matrimonio",
     "backToDashboard": "Torna alla dashboard",
@@ -622,6 +634,8 @@
     "venueMap": "Mappa della location",
     "noTableDescription": "Il tuo posto verrà assegnato presto",
     "upload": {
+      "demoTitle": "Prova il caricamento di foto",
+      "demoDescription": "Scegli una foto per provare il modulo. La foto rimane su questo dispositivo.",
       "maxPhotos": "Puoi caricare fino a {count} foto",
       "selectMethod": "Scegli come vuoi aggiungere la foto",
       "camera": "Fotocamera",
@@ -641,7 +655,8 @@
       "yourNamePlaceholder": "es. Emma & Tom",
       "message": "Messaggio (opzionale)",
       "messagePlaceholder": "Condividi un augurio o un ricordo...",
-      "isPublicLabel": "Le foto sono private e visibili solo alla coppia. Se selezioni questa casella, la foto potrà apparire anche nella galleria pubblica.",
+      "isPublicLabel": "La coppia e il personale autorizzato possono vedere il tuo caricamento. Seleziona la casella per consentirne la pubblicazione nella galleria condivisa.",
+      "privacySummary": "La foto e le informazioni facoltative vengono conservate per il periodo previsto per questo matrimonio. Per accedere ai dati o chiederne la rimozione, contatta la coppia o contact@wedora.com.",
       "optimizing": "Ottimizzazione della foto...",
       "uploading": "Caricamento...",
       "uploadFailed": "Caricamento non riuscito",
@@ -654,7 +669,7 @@
       "success": {
         "title": "Grazie!",
         "subtitle": "La tua foto è stata condivisa con successo",
-        "description": "Il tuo ricordo è stato ricevuto con successo. Sara & Drilon lo custodiranno con affetto.",
+        "description": "La tua foto è stata ricevuta.",
         "uploadAnother": "Condividi un'altra foto",
         "backHome": "Torna alla home"
       },
@@ -662,7 +677,7 @@
         "invalidFileTitle": "Foto non supportata",
         "invalidFile": "Scegli un'immagine JPEG, PNG, WebP o HEIC.",
         "fileTooLargeTitle": "Foto troppo grande",
-        "fileTooLarge": "Scegli un'immagine inferiore a 10 MB.",
+        "fileTooLarge": "Scegli un’immagine di massimo {maxSize}.",
         "guestLimitTitle": "Limite di caricamento raggiunto",
         "guestLimit": "Hai raggiunto il numero massimo di foto consentite da questo dispositivo.",
         "weddingLimitTitle": "Limite della galleria raggiunto",
@@ -685,7 +700,7 @@
       "hint": "Cerca il tuo nome e visualizza il tuo posto sulla mappa 🗺️",
       "searchLabel": "Ricerca invitati",
       "searchPlaceholder": "Cerca il tuo nome...",
-      "searchHelper": "Inserisci almeno due lettere del tuo nome o cognome.",
+      "searchHelper": "Inserisci nome e cognome.",
       "clearSearch": "Cancella ricerca",
       "resultsLabel": "Invitati",
       "noResultsTitle": "Invitato non trovato",
@@ -781,6 +796,7 @@
       "pointThree": "Pagamento unico"
     },
     "preview": {
+      "yourTable": "Il tuo tavolo",
       "eyebrow": "Sistemazione degli invitati",
       "tabGuests": "Invitati",
       "tabTables": "Tavoli",

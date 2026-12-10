@@ -11,14 +11,14 @@ import { GuestAvatar } from "@/components/guest-avatar";
 import { VenueMap } from "@/components/venue-map";
 import { cn } from "@/lib/utils";
 import type {
-    GuestWithTable,
+    PersonalLinkGuest,
     RsvpStatus,
     Table,
     VenueElement,
 } from "@/types/seating";
 
 interface GuestPersonalLinkClientProps {
-    guest: GuestWithTable;
+    guest: PersonalLinkGuest;
     weddingSlug: string;
     token: string;
     tables: Table[];
@@ -50,6 +50,7 @@ export function GuestPersonalLinkClient({
 
     const [note, setNote] = useState(guest.rsvp_note ?? "");
 
+    const [version, setVersion] = useState(guest.rsvp_version);
     const [respondedAt, setRespondedAt] = useState(guest.rsvp_responded_at);
 
     const seatNumber =
@@ -68,6 +69,7 @@ export function GuestPersonalLinkClient({
                 weddingSlug,
                 token,
                 status,
+                expectedVersion: version,
                 partySize: parsedPartySize,
                 note: note.trim() === "" ? null : note,
             });
@@ -78,7 +80,10 @@ export function GuestPersonalLinkClient({
                 return;
             }
 
-            setRespondedAt(new Date().toISOString());
+            setVersion(result.version ?? version);
+            setRespondedAt(result.respondedAt ?? null);
+            if (status !== "confirmed") setPartySize("");
+            if (status === "pending") setNote("");
 
             toast.success(t("submitSuccess"));
         });

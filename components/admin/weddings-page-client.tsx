@@ -497,7 +497,7 @@ export function WeddingsPageClient({
                         onSuccess={() => {
                             toast.success(
                                 tw(
-                                    'notifications.updated'
+                                    'settingsPage.notifications.updated'
                                 )
                             )
 

@@ -16,23 +16,6 @@ export function formatBytes(bytes: number): string {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
 }
 
-export function generateSessionId(): string {
-    const array = new Uint8Array(16)
-    crypto.getRandomValues(array)
-    return Array.from(array, (b) => b.toString(16).padStart(2, '0')).join('')
-}
-
-export function getOrCreateSessionId(): string {
-    if (typeof window === 'undefined') return ''
-    const key = 'wp_session'
-    let id = sessionStorage.getItem(key)
-    if (!id) {
-        id = generateSessionId()
-        sessionStorage.setItem(key, id)
-    }
-    return id
-}
-
 export function formatDate(dateStr: string, locale: string = 'en-US'): string {
     return new Intl.DateTimeFormat(locale, {
         year: 'numeric',

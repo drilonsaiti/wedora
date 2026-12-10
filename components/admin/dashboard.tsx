@@ -820,6 +820,7 @@ export function AdminDashboard({
                 (filter === "favourites" ? "&filter=favourites" : "");
 
             const response = await fetch(url, {
+                method: "POST",
                 cache: "no-store",
             });
 

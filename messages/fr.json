@@ -45,7 +45,7 @@
     "accessDenied": "Accès refusé. Ce compte n'est pas un compte administrateur.",
     "authentication": "Authentification",
     "checkEmail": "Consultez votre boîte e-mail",
-    "resetLinkSent": "Nous avons envoyé un lien de réinitialisation du mot de passe à votre adresse e-mail.",
+    "resetLinkSent": "Si un compte correspond à cette adresse e-mail, vous recevrez un lien de réinitialisation.",
     "backToLogin": "Retour à la connexion",
     "forgotPasswordTitle": "Mot de passe oublié ?",
     "forgotPasswordDescription": "Saisissez votre adresse e-mail et nous vous enverrons un lien pour réinitialiser votre mot de passe.",
@@ -78,7 +78,7 @@
       "sendingLink": "Envoi du lien…",
       "backToLogin": "Retour à la connexion",
       "checkYourEmail": "Consultez votre boîte e-mail",
-      "resetLinkSent": "Nous avons envoyé un lien de réinitialisation du mot de passe à votre adresse e-mail.",
+      "resetLinkSent": "Si un compte correspond à cette adresse e-mail, vous recevrez un lien de réinitialisation.",
       "unexpectedError": "Une erreur inattendue est survenue",
       "eyebrow": "Mot de passe oublié ?",
       "sendLink": "Envoyer le lien",
@@ -228,6 +228,7 @@
         "photoDeleteFailed": "La photo n'a pas pu être supprimée. Aucune modification n'a été effectuée.",
         "photosLoadFailed": "Les photos n'ont pas pu être chargées. Veuillez réessayer.",
         "galleryLinkCreated": "Lien de galerie créé",
+        "galleryLinkCreateFailed": "Le lien de la galerie n’a pas pu être créé. Réessayez.",
         "galleryLinkCopied": "Lien de galerie copié",
         "galleryLinkCopyFailed": "Impossible de copier le lien de galerie. Veuillez réessayer.",
         "galleryLinkDeleteFailed": "Impossible de supprimer le lien de galerie. Aucune modification n'a été effectuée.",
@@ -259,6 +260,13 @@
     "photosLabel": "Photos"
   },
   "weddings": {
+    "privacy": {
+      "title": "Données du mariage",
+      "export": "Exporter les données",
+      "erase": "Supprimer le mariage",
+      "eraseDescription": "Supprimer le mariage {slug}, sa liste d’invités et ses photos ? L’accès est fermé immédiatement. La suppression des fichiers et des comptes du couple est mise en file d’attente.",
+      "eraseFailed": "Impossible de supprimer le mariage."
+    },
     "title": "Mariages",
     "newWedding": "Nouveau mariage",
     "noWeddings": "Vous n'avez encore aucun mariage",
@@ -288,6 +296,8 @@
     "rsvpApiKey": "Clé API RSVP",
     "quickEdit": "Modification rapide",
     "settingsPage": {
+      "rsvpApiKeyLink": "Clé API RSVP",
+      "rsvpApiKeyLinkDescription": "Générez ou copiez la clé utilisée par un formulaire RSVP externe.",
       "eyebrow": "Paramètres du mariage",
       "title": "Paramètres",
       "description": "Gérez les détails du mariage, l'accès du couple, le thème et les fonctionnalités actives pour les invités.",
@@ -428,6 +438,8 @@
     "venueMap": "Plan du lieu",
     "noTableDescription": "Votre place sera bientôt attribuée",
     "upload": {
+      "demoTitle": "Essayer l’ajout de photos",
+      "demoDescription": "Choisissez une photo pour essayer le formulaire. Votre photo reste sur cet appareil.",
       "maxPhotos": "Vous pouvez importer jusqu'à {count} photos",
       "selectMethod": "Choisissez comment vous souhaitez ajouter la photo",
       "camera": "Appareil photo",
@@ -447,7 +459,8 @@
       "yourNamePlaceholder": "ex. Emma & Tom",
       "message": "Message (facultatif)",
       "messagePlaceholder": "Partagez un souhait ou un souvenir...",
-      "isPublicLabel": "Les photos sont privées et visibles uniquement par le couple. Si vous cochez cette case, la photo pourra également apparaître dans la galerie publique.",
+      "isPublicLabel": "Le couple et le personnel autorisé peuvent voir votre envoi. Cochez cette case pour autoriser la publication dans la galerie partagée.",
+      "privacySummary": "Votre photo et les informations facultatives sont conservées pendant la durée prévue pour ce mariage. Pour y accéder ou demander leur suppression, contactez le couple ou contact@wedora.com.",
       "optimizing": "Optimisation de votre photo...",
       "uploading": "Importation...",
       "uploadFailed": "Échec de l'importation",
@@ -458,7 +471,7 @@
       "success": {
         "title": "Merci !",
         "subtitle": "Votre photo a été partagée avec succès",
-        "description": "Votre souvenir a bien été reçu. Sara & Drilon le garderont précieusement.",
+        "description": "Votre photo a bien été reçue.",
         "uploadAnother": "Partager une autre photo",
         "backHome": "Retour à l'accueil"
       },
@@ -468,7 +481,7 @@
         "invalidFileTitle": "Photo non prise en charge",
         "invalidFile": "Choisissez une image JPEG, PNG, WebP ou HEIC.",
         "fileTooLargeTitle": "La photo est trop volumineuse",
-        "fileTooLarge": "Choisissez une image de moins de 10 Mo.",
+        "fileTooLarge": "Choisissez une image de {maxSize} maximum.",
         "guestLimitTitle": "Limite d'importation atteinte",
         "guestLimit": "Vous avez atteint le nombre maximal de photos autorisées depuis cet appareil.",
         "weddingLimitTitle": "Limite de la galerie atteinte",
@@ -497,7 +510,7 @@
       "noResults": "Nous n'avons pas trouvé « {query} » dans notre liste d'invités.",
       "keepTyping": "Continuez à saisir votre nom pour trouver votre place...",
       "searchLabel": "Recherche d'invité",
-      "searchHelper": "Saisissez au moins deux lettres de votre prénom ou nom.",
+      "searchHelper": "Saisissez votre prénom et votre nom.",
       "clearSearch": "Effacer la recherche",
       "resultsLabel": "Invités",
       "noResultsTitle": "Invité introuvable",
@@ -625,6 +638,7 @@
       "demo": "Voir la démo"
     },
     "preview": {
+      "yourTable": "Votre table",
       "eyebrow": "Placement des invités",
       "tabGuests": "Invités",
       "tabTables": "Tables",
@@ -850,6 +864,10 @@
     },
     "notifications": {
       "guestDeleted": "Invité supprimé",
+      "guestCreated": "Invité ajouté",
+      "guestUpdated": "Invité mis à jour",
+      "tableCreated": "Table ajoutée",
+      "tableUpdated": "Table mise à jour",
       "rsvpUpdated": "RSVP marqué comme {status}",
       "tableDeleted": "Table supprimée",
       "venueElementDeleted": "Élément du lieu supprimé",

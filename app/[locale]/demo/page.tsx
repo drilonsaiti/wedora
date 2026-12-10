@@ -1,42 +1,18 @@
-import {notFound} from 'next/navigation'
 import {Camera, Heart, Image as ImageIcon, MapPin, Sparkles,} from 'lucide-react'
 import {getLocale, getTranslations,} from 'next-intl/server'
 
 import {BottomNav} from '@/components/bottom-nav'
 import {HomeSearch} from '@/components/home-search'
-import {getGuests, getTables, getVenueElements,} from '@/actions/seating'
-import {getWeddingBySlug} from '@/actions/wedding'
+import {demoWedding as wedding, demoGuests as guests, demoTables as tables} from '@/lib/demo-wedding'
 import {Link} from '@/lib/navigation'
 
-const DEMO_WEDDING_SLUG = 'sara-drilon'
 const DEMO_NAV_SLUG = 'demo'
 
 export default async function DemoHomePage() {
     const t = await getTranslations('wedding')
     const locale = await getLocale()
 
-    const wedding =
-        await getWeddingBySlug(DEMO_WEDDING_SLUG)
-
-    if (!wedding) {
-        notFound()
-    }
-
-    const settings =
-        wedding.wedding_settings
-
-    const weddingId =
-        wedding.id
-
-    const [
-        guests,
-        tables,
-        venueElements,
-    ] = await Promise.all([
-        getGuests(weddingId),
-        getTables(weddingId),
-        getVenueElements(weddingId),
-    ])
+    const settings = wedding.wedding_settings
 
     const formattedDate =
         wedding.wedding_date
@@ -150,9 +126,6 @@ export default async function DemoHomePage() {
                                 }
                                 tables={
                                     tables
-                                }
-                                venueElements={
-                                    venueElements
                                 }
                             />
                         </section>

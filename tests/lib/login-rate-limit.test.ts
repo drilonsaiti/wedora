@@ -1,13 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
     buildEmailRateLimitKey,
     buildIpRateLimitKey,
-    extractClientIp,
     getLoginRateLimitSecret,
     hashLoginRateLimitKey,
     normalizeLoginEmail,
 } from '@/lib/login-rate-limit'
+
+import { getTrustedClientIp } from '@/lib/request-rate-limit'
 
 describe('normalizeLoginEmail', () => {
     it('lowercases and trims', () => {
@@ -83,38 +84,24 @@ function makeHeaders(values: Record<string, string>) {
     }
 }
 
-describe('extractClientIp', () => {
-    it('returns null when no relevant header is present', () => {
-        expect(extractClientIp(makeHeaders({}))).toBeNull()
-    })
+describe("trusted IP", () => {
+    afterEach(() => vi.unstubAllEnvs());
 
-    it('prefers cf-connecting-ip over everything else', () => {
-        const headers = makeHeaders({
-            'cf-connecting-ip': '1.1.1.1',
-            'x-real-ip': '2.2.2.2',
-            'x-forwarded-for': '3.3.3.3',
-        })
+    it("uses the Vercel-provided address", () => {
+        vi.stubEnv("VERCEL", "1");
+        expect(getTrustedClientIp(makeHeaders({
+            "x-vercel-forwarded-for": "198.51.100.30", "x-forwarded-for": "198.51.100.31",
+        }))).toBe("198.51.100.30");
+    });
 
-        expect(extractClientIp(headers)).toBe('1.1.1.1')
-    })
-
-    it('falls back to x-real-ip when cf-connecting-ip is absent', () => {
-        const headers = makeHeaders({
-            'x-real-ip': '2.2.2.2',
-            'x-forwarded-for': '3.3.3.3',
-        })
-
-        expect(extractClientIp(headers)).toBe('2.2.2.2')
-    })
-
-    it('falls back to the first x-forwarded-for entry, trimmed, when nothing else is present', () => {
-        const headers = makeHeaders({
-            'x-forwarded-for': ' 3.3.3.3 , 9.9.9.9',
-        })
-
-        expect(extractClientIp(headers)).toBe('3.3.3.3')
-    })
-})
+    it("only accepts the configured self-hosted proxy header and a single address", () => {
+        vi.stubEnv("VERCEL", "");
+        vi.stubEnv("TRUSTED_CLIENT_IP_HEADER", "x-trusted-ip");
+        expect(getTrustedClientIp(makeHeaders({ "x-forwarded-for": "203.0.113.12" }))).toBeNull();
+        expect(getTrustedClientIp(makeHeaders({ "x-trusted-ip": "203.0.113.12, 192.0.2.1" }))).toBeNull();
+        expect(getTrustedClientIp(makeHeaders({ "x-trusted-ip": "2001:db8::10" }))).toBe("2001:db8::10");
+    });
+});
 
 describe('getLoginRateLimitSecret', () => {
     const originalLoginSecret = process.env.LOGIN_RATE_LIMIT_SECRET

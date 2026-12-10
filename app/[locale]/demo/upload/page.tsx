@@ -1,4 +1,4 @@
-import {Camera, Heart} from 'lucide-react'
+import {Heart} from 'lucide-react'
 import {getTranslations} from 'next-intl/server'
 
 import {UploadFormDemo} from '@/components/demo/upload-form-demo'
@@ -41,24 +41,12 @@ export default async function DemoUploadPage() {
 
                 {/* Header */}
                 <header className="mb-9 text-center">
-                    <div
-                        className="mb-5 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/70 px-3.5 py-2 shadow-sm backdrop-blur">
-                        <Camera
-                            className="h-3.5 w-3.5 text-[hsl(var(--primary))]"
-                            strokeWidth={1.6}
-                        />
-
-                        <span className="text-[10px] font-medium uppercase tracking-[0.22em] text-muted-foreground">
-                            {t('eyebrow')}
-                        </span>
-                    </div>
-
                     <h1 className="font-serif text-4xl font-light tracking-[-0.025em] text-foreground sm:text-5xl">
-                        {t('title')}
+                        {t('demoTitle')}
                     </h1>
 
                     <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-muted-foreground">
-                        {t('description')}
+                        {t('demoDescription')}
                     </p>
                 </header>
 

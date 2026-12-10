@@ -8,10 +8,10 @@ import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
 
 import { VenueMap } from "@/components/venue-map";
-import type { GuestWithTable, Table, VenueElement } from "@/types/seating";
+import type { PublicSeatGuest, Table, VenueElement } from "@/types/seating";
 
 interface GuestResultModalProps {
-    guest: GuestWithTable | null;
+    guest: PublicSeatGuest | null;
     onClose: () => void;
     tables: Table[];
     venueElements: VenueElement[];

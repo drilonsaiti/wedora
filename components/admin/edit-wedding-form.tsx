@@ -1,5 +1,7 @@
 "use client";
 
+import type { input as ZodInput } from "zod";
+
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 
 import {
@@ -139,7 +141,7 @@ export function EditWeddingForm({
         control,
         setValue,
         formState: { errors, isSubmitting },
-    } = useForm<EditWeddingInput>({
+    } = useForm<ZodInput<typeof editWeddingSchema>, unknown, EditWeddingInput>({
         resolver: zodResolver(editWeddingSchema),
 
         defaultValues: {

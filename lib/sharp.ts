@@ -1,106 +1,91 @@
-import sharp from 'sharp'
-import heicConvert from 'heic-convert'
+import sharp from "sharp";
+import { Worker } from "node:worker_threads";
 
-export interface ProcessedImage {
-    optimizedBuffer: Buffer
-    thumbnailBuffer: Buffer
-    width: number
-    height: number
+const maxPixels = 26_000_000;
+const decodeTimeoutMs = 12_000;
+let activeDecoders = 0;
+
+const heicBrands = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]);
+
+export function isHeicBuffer(buffer: Buffer) {
+    return buffer.length >= 12 && buffer.toString("ascii", 4, 8) === "ftyp" &&
+        heicBrands.has(buffer.toString("ascii", 8, 12).toLowerCase());
 }
 
-/*
- * ============================================================
- * HEIC / HEIF DETECTION
- * ============================================================
- *
- * iPhones shoot HEIC by default. The upload form tries to convert it to
- * JPEG client-side before it ever reaches here (see lib/compress.ts /
- * components/upload-form.tsx), but that conversion silently falls back to
- * sending the ORIGINAL, unconverted file if it fails -- and in-browser HEIC
- * decoding is known to be inconsistent on some iOS Safari/WebKit versions,
- * and simply unsupported on most non-Safari browsers. So a raw HEIC/HEIF
- * buffer showing up here is an expected, not exceptional, case.
- *
- * We don't trust the client-reported MIME type for this (it can be wrong
- * or missing), so this checks the actual file bytes: HEIC/HEIF containers
- * are ISO base media files with an `ftyp` box at offset 4 and a brand at
- * offset 8, e.g. "heic", "heix", "hevc", "mif1", "msf1".
- */
-const HEIC_BRANDS = new Set([
-    'heic',
-    'heix',
-    'hevc',
-    'hevx',
-    'heim',
-    'heis',
-    'hevm',
-    'hevs',
-    'mif1',
-    'msf1',
-])
+function isRasterBuffer(buffer: Buffer) {
+    return (buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) ||
+        buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ||
+        (buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP");
+}
 
-export function isHeicBuffer(buffer: Buffer): boolean {
-    if (buffer.length < 12) {
-        return false
+const heicWorker = `
+const { parentPort, workerData } = require("node:worker_threads");
+(async () => {
+    const decode = require(workerData.modulePath);
+    const images = await decode.all({ buffer: Buffer.from(workerData.input) });
+    try {
+        if (images.length !== 1) throw new Error("Multiple HEIF images");
+        const { width, height } = images[0];
+        if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0 ||
+            width * height > workerData.maxPixels) throw new Error("Invalid HEIF dimensions");
+        const { data } = await images[0].decode();
+        parentPort.postMessage({ width, height, pixels: data.buffer }, [data.buffer]);
+    } finally {
+        images.dispose();
     }
+})().catch(() => parentPort.postMessage(null));
+`;
 
-    if (buffer.toString('ascii', 4, 8) !== 'ftyp') {
-        return false
+async function decodeHeic(buffer: Buffer) {
+    const worker = new Worker(heicWorker, {
+        eval: true,
+        workerData: { input: buffer, maxPixels, modulePath: require.resolve("heic-decode") },
+        resourceLimits: { maxOldGenerationSizeMb: 128 },
+    });
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+        return await new Promise<{ width: number; height: number; pixels: ArrayBuffer }>((resolve, reject) => {
+            timer = setTimeout(() => reject(new Error("HEIF decoding timed out")), decodeTimeoutMs);
+            worker.once("message", (result) => result
+                ? resolve(result)
+                : reject(new Error("Unable to decode HEIF image")));
+            worker.once("error", reject);
+            worker.once("exit", () => reject(new Error("HEIF decoder stopped")));
+        });
+    } finally {
+        clearTimeout(timer);
+        await worker.terminate();
     }
-
-    const brand = buffer.toString('ascii', 8, 12).toLowerCase()
-
-    return HEIC_BRANDS.has(brand)
 }
 
-/*
- * Decodes a HEIC/HEIF buffer into a plain JPEG buffer using `heic-convert`
- * (a pure JS/WASM decoder, no native libheif binary required) so this
- * doesn't depend on whether the deployed Sharp build happens to have HEIC
- * support compiled in -- that's not guaranteed across hosting providers
- * and Sharp prebuilt binaries have, at times, shipped without it.
- */
-async function decodeHeicToJpeg(buffer: Buffer): Promise<Buffer> {
-    const output = await heicConvert({
-        buffer,
-        format: 'JPEG',
-        quality: 0.92,
-    })
+export class ImageProcessingBusy extends Error {}
 
-    return Buffer.from(output)
-}
+export async function processImage(buffer: Buffer) {
+    if (activeDecoders >= 2) throw new ImageProcessingBusy("Image processing is busy");
+    activeDecoders++;
+    try {
+        const isHeic = isHeicBuffer(buffer);
+        if (!isHeic && !isRasterBuffer(buffer)) throw new Error("Unsupported image format");
 
-export async function processImage(buffer: Buffer): Promise<ProcessedImage> {
-    let sourceBuffer = buffer
-
-    if (isHeicBuffer(buffer)) {
-        try {
-            sourceBuffer = await decodeHeicToJpeg(buffer)
-        } catch (error) {
-            console.error('HEIC decode failed:', error)
-
-            throw new Error('Unable to decode HEIC/HEIF image')
+        const decoded = isHeic ? await decodeHeic(buffer) : null;
+        const image = decoded
+            ? sharp(Buffer.from(decoded.pixels), { raw: { width: decoded.width, height: decoded.height, channels: 4 }, limitInputPixels: maxPixels })
+            : sharp(buffer, { limitInputPixels: maxPixels, pages: 1 }).autoOrient();
+        const { width, height, pages } = await image.metadata();
+        if (!width || !height || width * height > maxPixels || (pages ?? 1) > 1) {
+            throw new Error("Invalid image dimensions or frame count");
         }
+
+        const original = await image.clone().resize({
+            width: 1920, height: 1920, fit: "inside", withoutEnlargement: true,
+        }).webp({ quality: 85 }).timeout({ seconds: 12 }).toBuffer({ resolveWithObject: true });
+        const thumbnailBuffer = await image.clone()
+            .resize({ width: 300, height: 300, fit: "cover", position: "attention" })
+            .webp({ quality: 55 }).timeout({ seconds: 12 }).toBuffer();
+
+        return { optimizedBuffer: original.data, thumbnailBuffer, width: original.info.width, height: original.info.height };
+    } finally {
+        activeDecoders--;
     }
-
-    const image = sharp(sourceBuffer).rotate() // auto-rotate based on EXIF
-
-    const metadata = await image.metadata()
-    const width = metadata.width ?? 0
-    const height = metadata.height ?? 0
-
-    const optimizedBuffer = await image
-        .clone()
-        .resize({width: 1920, height: 1920, fit: 'inside', withoutEnlargement: true})
-        .webp({quality: 85})
-        .toBuffer()
-
-
-    const thumbnailBuffer = await image
-        .clone()
-        .resize({width: 300, height: 300, fit: 'cover', position: 'attention'})
-        .webp({quality: 55})
-        .toBuffer()
-
-    return {optimizedBuffer, thumbnailBuffer, width, height}
 }

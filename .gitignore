@@ -1,5 +1,6 @@
-.env.local
 .env
+.env.*
+!.env.example
 node_modules/
 .next/
 out/
@@ -7,4 +8,5 @@ out/
 .DS_Store
 supabase/.temp
 supabase/.temp/*
-vercel.json
+.idea/
+coverage/

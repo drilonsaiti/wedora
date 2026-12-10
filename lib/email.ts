@@ -60,30 +60,23 @@ export type SendEmailInput = {
  * Safe to `void sendEmail(...)` for fire-and-forget, or to `await` it
  * inline -- either way it can never fail the caller's flow.
  */
-export async function sendEmail({
-                                    to,
-                                    subject,
-                                    html,
-                                }: SendEmailInput): Promise<void> {
+export async function sendEmail(input: SendEmailInput): Promise<void> {
+    await deliverEmail(input);
+}
+
+export async function deliverEmail(input: SendEmailInput, idempotencyKey?: string): Promise<boolean> {
     try {
         const client = getResendClient();
-
-        if (!client) {
-            return;
-        }
-
-        const { error } = await client.emails.send({
-            from: getFromAddress(),
-            to,
-            subject,
-            html,
-        });
-
-        if (error) {
-            console.error("Resend email send failed:", error);
-        }
-    } catch (error) {
-        console.error("Email send threw unexpectedly:", error);
+        if (!client) return false;
+        const message = { from: getFromAddress(), ...input };
+        const { error } = idempotencyKey
+            ? await client.emails.send(message, { idempotencyKey })
+            : await client.emails.send(message);
+        if (error) console.error("Email provider rejected the message");
+        return !error;
+    } catch {
+        console.error("Email delivery failed");
+        return false;
     }
 }
 

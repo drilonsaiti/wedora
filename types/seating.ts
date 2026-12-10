@@ -37,11 +37,26 @@ export interface Guest {
     rsvp_party_size: number | null;
     rsvp_note: string | null;
     rsvp_responded_at: string | null;
+    rsvp_version: number;
 }
 
 export interface GuestWithTable extends Guest {
     tables: Pick<Table, "id" | "number" | "shape" | "label"> | null;
     table_seats: Pick<TableSeat, "seat_index"> | null;
+}
+
+export type PublicSeatGuest = Pick<GuestWithTable,
+    "id" | "first_name" | "last_name" | "initials" | "table_id" | "seat_id" | "tables" | "table_seats"
+>;
+
+export type PersonalLinkGuest = PublicSeatGuest & Pick<Guest,
+    "rsvp_status" | "rsvp_party_size" | "rsvp_note" | "rsvp_responded_at" | "rsvp_version"
+>;
+
+export interface PublicSeatResult {
+    guest: PublicSeatGuest;
+    tables: Table[];
+    venueElements: VenueElement[];
 }
 
 export interface TableWithSeats extends Table {

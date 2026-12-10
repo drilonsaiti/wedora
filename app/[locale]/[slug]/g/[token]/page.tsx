@@ -1,11 +1,7 @@
 import { notFound } from "next/navigation";
 
-import { getWeddingBySlug } from "@/actions/wedding";
-import {
-    getGuestByToken,
-    getTables,
-    getVenueElements,
-} from "@/actions/seating";
+import { getWeddingBySlug } from "@/lib/public-wedding";
+import { getGuestByToken, getPublicSeatingLayout } from "@/lib/public-seating";
 import { GuestPersonalLinkClient } from "@/components/guest-personal-link-client";
 import { BottomNav } from "@/components/bottom-nav";
 
@@ -39,10 +35,7 @@ export default async function GuestPersonalLinkPage({ params }: Props) {
 
     if (!resolved) notFound();
 
-    const [tables, venueElements] = await Promise.all([
-        getTables(wedding.id),
-        getVenueElements(wedding.id),
-    ]);
+    const { tables, venueElements } = await getPublicSeatingLayout(wedding.id);
 
     return (
         <>

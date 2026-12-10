@@ -98,6 +98,7 @@ const SeatingDesigner = dynamic(
  * matter (see the papaparse import used for CSV import below).
  */
 function escapeCsvField(value: string): string {
+    if (/^(?:[\t\r\n]|\s*[=+@-])/.test(value)) value = "'" + value;
     if (/[",\n\r]/.test(value)) {
         return `"${value.replace(/"/g, '""')}"`;
     }
@@ -554,6 +555,8 @@ export function SeatingManagement({
         return "pending";
     };
 
+    const [rsvpVersions, setRsvpVersions] = useState<Record<string, number>>({});
+
     const handleRsvpCycle = async (guest: GuestWithTable) => {
         // Cycle from whatever is currently displayed, not
         // guest.rsvp_status directly -- if an earlier
@@ -578,6 +581,7 @@ export function SeatingManagement({
             const result = await updateGuestRsvpAction(wedding.id, {
                 guestId: guest.id,
                 status: nextStatus,
+                expectedVersion: Math.max(guest.rsvp_version, rsvpVersions[guest.id] ?? 0),
             });
 
             if (!result.success) {
@@ -591,6 +595,7 @@ export function SeatingManagement({
                 return;
             }
 
+            if (result.version !== undefined) setRsvpVersions((state) => ({ ...state, [guest.id]: result.version! }));
             toast.success(
                 t("notifications.rsvpUpdated", {
                     status: t(`rsvpStatus.${nextStatus}`),

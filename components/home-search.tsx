@@ -1,6 +1,6 @@
 'use client'
 
-import {useMemo, useState,} from 'react'
+import {useState,} from 'react'
 
 import {ArrowRight, Search, X,} from 'lucide-react'
 import {AnimatePresence, motion,} from 'framer-motion'
@@ -8,37 +8,21 @@ import {useTranslations} from 'next-intl'
 
 import {GuestAvatar} from '@/components/guest-avatar'
 import {GuestResultModal} from '@/components/guest-result-modal'
-import type {GuestWithTable, Table, VenueElement,} from '@/types/seating'
+import type {PublicSeatGuest, Table, VenueElement} from '@/types/seating'
+import { usePublicSeatSearch } from '@/hooks/use-public-seat-search'
 
 interface HomeSearchProps {
-    guests: GuestWithTable[]
-    tables: Table[]
-    venueElements: VenueElement[]
-}
-
-/*
- * Makes search friendlier:
- *
- * "Besartë" can also be found
- * by typing "besarte".
- */
-function normalizeText(
-    value: string
-) {
-    return value
-        .normalize('NFD')
-        .replace(
-            /[\u0300-\u036f]/g,
-            ''
-        )
-        .trim()
-        .toLocaleLowerCase()
+    weddingId?: string
+    guests?: PublicSeatGuest[]
+    tables?: Table[]
+    venueElements?: VenueElement[]
 }
 
 export function HomeSearch({
+                               weddingId,
                                guests,
-                               tables,
-                               venueElements,
+                               tables = [],
+                               venueElements = [],
                            }: HomeSearchProps) {
     const t =
         useTranslations(
@@ -55,61 +39,20 @@ export function HomeSearch({
         selectedGuest,
         setSelectedGuest,
     ] =
-        useState<GuestWithTable | null>(
+        useState<PublicSeatGuest | null>(
             null
         )
 
-    const normalizedQuery =
-        normalizeText(
-            query
-        )
-
-    const hasSearch =
-        normalizedQuery.length >=
-        2
-
-    const results =
-        useMemo(() => {
-            if (
-                normalizedQuery.length <
-                2
-            ) {
-                return []
-            }
-
-            return guests
-                .filter(
-                    (
-                        guest
-                    ) => {
-                        const fullName =
-                            normalizeText(
-                                `${guest.first_name} ${guest.last_name}`
-                            )
-
-                        return fullName.includes(
-                            normalizedQuery
-                        )
-                    }
-                )
-                .slice(
-                    0,
-                    6
-                )
-        }, [
-            guests,
-            normalizedQuery,
-        ])
+    const { hasSearch, searching, results, layout } = usePublicSeatSearch(weddingId, query, guests)
 
     const selectGuest =
         (
-            guest: GuestWithTable
+            guest: PublicSeatGuest
         ) => {
             setSelectedGuest(
                 guest
             )
 
-            setQuery('')
         }
 
     return (
@@ -139,9 +82,8 @@ export function HomeSearch({
                                 .value
                         )
                     }
-                    placeholder={t(
-                        'searchPlaceholder'
-                    )}
+                    aria-label={t('searchPlaceholder')}
+                    placeholder={guests?.[0] ? `${guests[0].first_name} ${guests[0].last_name}` : t('searchPlaceholder')}
                     autoComplete="off"
                     className="input-wedding h-14 w-full rounded-2xl bg-card/90 pl-11 pr-11 text-base shadow-sm"
                 />
@@ -168,7 +110,7 @@ export function HomeSearch({
                 RESULTS
             ===================================== */}
             <AnimatePresence>
-                {hasSearch && (
+                {hasSearch && !searching && (
                     <motion.div
                         initial={{
                             opacity:
@@ -325,12 +267,8 @@ export function HomeSearch({
                         null
                     )
                 }
-                tables={
-                    tables
-                }
-                venueElements={
-                    venueElements
-                }
+                tables={layout?.tables ?? tables}
+                venueElements={layout?.venueElements ?? venueElements}
             />
         </div>
     )

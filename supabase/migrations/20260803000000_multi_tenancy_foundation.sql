@@ -37,45 +37,38 @@ ALTER TABLE public.gallery_tokens
 ALTER TABLE public.events
     ADD COLUMN wedding_id uuid REFERENCES public.weddings (id) ON DELETE CASCADE;
 
--- 4. Create the initial default wedding and backfill
-DO
-$$
-DECLARE
-v_admin_id uuid;
-    v_wedding_id
-uuid;
-BEGIN
-    -- Try to find the first admin
-SELECT id
-INTO v_admin_id
-FROM public.admins LIMIT 1;
+-- 4. Migrate only a legacy database whose single owner and event can be identified.
+do $$
+declare
+    v_owner uuid;
+    v_event public.events;
+    v_wedding uuid;
+begin
+    if not (
+        exists (select 1 from public.events) or exists (select 1 from public.guests)
+        or exists (select 1 from public.tables) or exists (select 1 from public.venue_elements)
+        or exists (select 1 from public.photos) or exists (select 1 from public.gallery_tokens)
+    ) then
+        return;
+    end if;
 
--- If no admin exists yet, we'll need to handle it or wait for one.
--- Assuming one exists for the current live wedding.
-IF
-v_admin_id IS NOT NULL THEN
-        INSERT INTO public.weddings (owner_user_id, groom_name, bride_name, slug)
-        VALUES (v_admin_id, 'Sarah', 'Drilon', 'sara-drilon')
-        RETURNING id INTO v_wedding_id;
+    if (select count(*) from public.admins) <> 1 or (select count(*) from public.events) <> 1 then
+        raise exception 'Legacy data requires an explicit wedding/owner mapping';
+    end if;
+    select id into strict v_owner from public.admins;
+    select * into strict v_event from public.events;
+    insert into public.weddings (owner_user_id, groom_name, slug)
+    values (v_owner, v_event.name, v_event.slug) returning id into v_wedding;
+    insert into public.wedding_settings (wedding_id) values (v_wedding);
 
-INSERT INTO public.wedding_settings (wedding_id)
-VALUES (v_wedding_id);
-
--- Backfill existing rows
-UPDATE public.guests
-SET wedding_id = v_wedding_id;
-UPDATE public.tables
-SET wedding_id = v_wedding_id;
-UPDATE public.venue_elements
-SET wedding_id = v_wedding_id;
-UPDATE public.photos
-SET wedding_id = v_wedding_id;
-UPDATE public.gallery_tokens
-SET wedding_id = v_wedding_id;
-UPDATE public.events
-SET wedding_id = v_wedding_id;
-END IF;
-END $$;
+    update public.guests set wedding_id = v_wedding;
+    update public.tables set wedding_id = v_wedding;
+    update public.venue_elements set wedding_id = v_wedding;
+    update public.photos set wedding_id = v_wedding;
+    update public.gallery_tokens set wedding_id = v_wedding;
+    update public.events set wedding_id = v_wedding;
+end;
+$$;
 
 -- 5. Enforce NOT NULL
 -- (Note: Only if we successfully backfilled. If this is a fresh DB, these might fail if rows exist without wedding_id)
@@ -203,6 +196,9 @@ ALTER TABLE public.weddings
     ADD COLUMN IF NOT EXISTS bride_email text,
     ADD COLUMN IF NOT EXISTS wedding_date date;
 
+update public.weddings w set wedding_date = e.date from public.events e
+where w.id = e.wedding_id and w.wedding_date is null;
+
 -- Funksion për RLS të couple-it, bazuar në app_metadata të JWT-së — jo tabelë
 CREATE
 OR REPLACE FUNCTION public.is_couple_for_wedding(target_wedding_id uuid)
@@ -212,7 +208,7 @@ SECURITY DEFINER
 STABLE
 SET search_path = public
 AS $$
-SELECT (auth.jwt() - > 'app_metadata' ->> 'wedding_id') ::uuid = target_wedding_id
+SELECT (auth.jwt() -> 'app_metadata' ->> 'wedding_id') = target_wedding_id::text
     AND (auth.jwt() -> 'app_metadata' ->> 'role') = 'couple';
 $$;
 

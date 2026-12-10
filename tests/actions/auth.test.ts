@@ -29,6 +29,7 @@ type RpcResult = { data: unknown; error: { message: string } | null }
 
 function makeServiceClient(options: {
     rpcResults?: RpcResult[]
+    coupleEnabled?: boolean
     admin?: { data: { id: string } | null; error: { message: string } | null }
 }) {
     const rpcQueue = [...(options.rpcResults ?? [])]
@@ -47,12 +48,17 @@ function makeServiceClient(options: {
                 }
             }
 
+            if (table === 'weddings') return {
+                select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: {
+                    groom_email: 'couple@example.com', wedding_settings: { enable_couple_login: options.coupleEnabled ?? true },
+                }, error: null }) }) }),
+            };
             throw new Error(`Unexpected table in mock: ${table}`)
         },
     }
 }
 
-type MockUser = { id: string; app_metadata: Record<string, unknown> }
+type MockUser = { id: string; email?: string; app_metadata: Record<string, unknown> }
 
 function makeAuthClient(options: {
     signIn?: {
@@ -83,6 +89,7 @@ function makeHeaders(values: Record<string, string> = {}) {
 const ADMIN_USER: MockUser = { id: 'admin-1', app_metadata: {} }
 const COUPLE_USER: MockUser = {
     id: 'couple-1',
+    email: 'couple@example.com',
     app_metadata: { role: 'couple', wedding_id: 'wedding-1' },
 }
 const OTHER_USER: MockUser = { id: 'user-2', app_metadata: {} }
@@ -91,13 +98,15 @@ const originalSecret = process.env.LOGIN_RATE_LIMIT_SECRET
 
 beforeEach(() => {
     vi.clearAllMocks()
-    process.env.LOGIN_RATE_LIMIT_SECRET = 'test-secret-do-not-use-in-prod'
+    vi.stubEnv('LOGIN_RATE_LIMIT_SECRET', 'review-test-secret')
+    vi.stubEnv('VERCEL', '1')
     vi.mocked(headers).mockResolvedValue(
-        makeHeaders() as unknown as Awaited<ReturnType<typeof headers>>
+        makeHeaders({ "x-vercel-forwarded-for": "198.51.100.20" }) as unknown as Awaited<ReturnType<typeof headers>>
     )
 })
 
 afterEach(() => {
+    vi.unstubAllEnvs()
     if (originalSecret === undefined) {
         delete process.env.LOGIN_RATE_LIMIT_SECRET
     } else {
@@ -168,7 +177,7 @@ describe('loginAdmin', () => {
         expect(authClient.auth.signOut).toHaveBeenCalled()
     })
 
-    it('blocks the attempt before ever touching Supabase Auth once the email bucket is exhausted', async () => {
+    it('blocks the attempt before ever touching Supabase Auth once the trusted source bucket is exhausted', async () => {
         const service = makeServiceClient({
             rpcResults: [{ data: 42, error: null }],
         })
@@ -188,7 +197,7 @@ describe('loginAdmin', () => {
             retryAfterSeconds: 42,
         })
         expect(authClient.auth.signInWithPassword).not.toHaveBeenCalled()
-        // Exactly one RPC call: the email bucket blocked it, so the IP
+        // Exactly one RPC call: the source bucket blocked it, so the account
         // bucket is never even consulted.
         expect(service.rpc).toHaveBeenCalledTimes(1)
     })

@@ -1,0 +1,6 @@
+{
+  "crons": [
+    { "path": "/api/cron/cleanup-photos", "schedule": "0 3 * * *" },
+    { "path": "/api/internal/photo-zip-worker", "schedule": "* * * * *" }
+  ]
+}

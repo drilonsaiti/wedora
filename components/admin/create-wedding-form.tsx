@@ -1,5 +1,7 @@
 "use client";
 
+import type { input as ZodInput } from "zod";
+
 import { type CSSProperties, useState } from "react";
 
 import {
@@ -73,7 +75,7 @@ export function CreateWeddingForm({
         control,
         setValue,
         formState: { errors, isSubmitting },
-    } = useForm<CreateWeddingInput>({
+    } = useForm<ZodInput<typeof createWeddingSchema>, unknown, CreateWeddingInput>({
         resolver: zodResolver(createWeddingSchema),
         defaultValues: {
             groom_name: "",
@@ -92,12 +94,12 @@ export function CreateWeddingForm({
 
 
     const [
-        themeHue,
+        themeHue = 355,
         groomName,
         brideName,
         photoUploadEnabled,
         plan,
-        addons,
+        addons = [],
     ] = useWatch({
         control,
         name: [
@@ -156,7 +158,7 @@ export function CreateWeddingForm({
 
         setCredentials(result.credentials);
 
-        toast.success(tw("notifications.created"));
+        toast.success(tw("settingsPage.notifications.created"));
     };
 
     /*

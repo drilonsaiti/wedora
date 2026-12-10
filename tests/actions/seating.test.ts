@@ -1,4 +1,7 @@
+import { getGuestByToken } from "@/lib/public-seating";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
 
 vi.mock("@/lib/supabase/server", () => ({
     createClient: vi.fn(),
@@ -20,7 +23,6 @@ vi.mock("next/cache", () => ({
 import {
     bulkImportGuestsAction,
     deleteTable,
-    getGuestByToken,
     updateTable,
 } from "@/actions/seating";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -63,6 +65,7 @@ function makeServiceClient(options: {
     const guestCount = options.guestCount ?? 0;
 
     return {
+        rpc: async (_name: string, args: { p_rows: unknown[] }) => ({ data: args.p_rows.length, error: options.insertError ?? null }),
         from: (table: string) => {
             if (table === "admins") {
                 return {
@@ -208,7 +211,7 @@ describe("bulkImportGuestsAction", () => {
             bulkImportGuestsAction("wedding-1", [
                 { firstName: "Jane", lastName: "Doe" },
             ]),
-        ).rejects.toThrow("insert failed");
+        ).rejects.toThrow("Unable to import guests");
     });
 });
 

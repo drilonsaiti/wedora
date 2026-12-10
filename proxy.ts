@@ -1,109 +1,70 @@
-import {createServerClient} from '@supabase/ssr'
-import {type NextRequest, NextResponse} from 'next/server'
-import type {Database} from '@/types/database'
-import createI18nMiddleware from 'next-intl/middleware';
-import {defaultLocale, locales} from './lib/i18n';
+import { randomBytes } from "node:crypto";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { type NextRequest, NextResponse } from "next/server";
+import createI18nMiddleware from "next-intl/middleware";
 
-const i18nMiddleware = createI18nMiddleware({
-    locales,
-    defaultLocale,
-    localePrefix: 'always'
-});
+import type { Database } from "@/types/database";
+import { defaultLocale, locales } from "@/lib/i18n";
+import { createUploadSession, readUploadSession, uploadCookie, uploadSessionSeconds } from "@/lib/upload-session";
+import { buildContentSecurityPolicy } from "@/lib/csp";
 
-type CookieToSet = {
-    name: string
-    value: string
-    options?: Record<string, unknown>
-}
+const localize = createI18nMiddleware({ locales, defaultLocale, localePrefix: "always" });
+const localePrefix = new RegExp(`^/(${locales.join("|")})(?=/|$)`);
+const protectedPath = /^\/(admin|couple)\/weddings(?:\/|$)/;
 
 export async function proxy(request: NextRequest) {
-    const {pathname} = request.nextUrl
+    const locale = request.nextUrl.pathname.match(localePrefix)?.[1];
+    const path = request.nextUrl.pathname.replace(localePrefix, "") || "/";
+    const nonce = randomBytes(18).toString("base64");
+    const policy = buildContentSecurityPolicy(nonce);
+    request.headers.set("x-nonce", nonce);
+    request.headers.set("Content-Security-Policy", policy);
 
-    // 1. Handle i18n first
-    const response = i18nMiddleware(request);
-
-    // 2. Handle Supabase auth
-    let supabaseResponse = response
-
-    const supabase = createServerClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-            cookies: {
-                getAll() {
-                    return request.cookies.getAll()
-                },
-                setAll(cookiesToSet: CookieToSet[]) {
-                    cookiesToSet.forEach(({name, value, options}) => {
-                        request.cookies.set(name, value)
-                        response.cookies.set(name, value, options)
-                    })
+    const pendingCookies: { name: string; value: string; options: CookieOptions }[] = [];
+    let response: NextResponse | undefined;
+    if (locale && /^\/(admin|couple)(?:\/|$)/.test(path)) {
+        const auth = createServerClient<Database>(
+            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+            {
+                cookieOptions: { secure: request.nextUrl.protocol === "https:" },
+                cookies: {
+                    getAll: () => request.cookies.getAll(),
+                    setAll(cookies) {
+                        for (const cookie of cookies) {
+                            request.cookies.set(cookie.name, cookie.value);
+                            pendingCookies.push(cookie);
+                        }
+                    },
                 },
             },
-        }
-    )
-
-    const {
-        data: {user},
-    } = await supabase.auth.getUser()
-
-    // Strip locale from pathname for easier matching
-    const pathnameWithoutLocale = pathname.replace(new RegExp(`^/(${locales.join('|')})`), '') || '/'
-
-    // Allow auth-related routes
-    if (
-        pathnameWithoutLocale === '/admin/forgot-password' ||
-        pathnameWithoutLocale === '/admin/reset-password' ||
-        pathnameWithoutLocale === '/couple/forgot-password' ||
-        pathnameWithoutLocale === '/couple/reset-password' ||
-        pathnameWithoutLocale.startsWith('/api/auth')
-    ) {
-        return supabaseResponse
-    }
-
-
-    if (pathnameWithoutLocale.startsWith('/admin/weddings')) {
-        if (!user) {
-            const url = request.nextUrl.clone()
-            const locale = pathname.split('/')[1]
-            url.pathname = `/${locale}/admin/login`
-            return NextResponse.redirect(url)
+        );
+        const { data: { user } } = await auth.auth.getUser();
+        if (protectedPath.test(path) && (!user || (path.startsWith("/couple/") && user.app_metadata.role !== "couple"))) {
+            const destination = request.nextUrl.clone();
+            destination.pathname = `/${locale}/${path.startsWith("/couple/") ? "couple" : "admin"}/login`;
+            destination.search = "";
+            response = NextResponse.redirect(destination);
         }
     }
-
-    if (pathnameWithoutLocale.startsWith('/couple/weddings')) {
-        if (!user) {
-            const url = request.nextUrl.clone()
-            const locale = pathname.split('/')[1]
-            url.pathname = `/${locale}/couple/login`
-            return NextResponse.redirect(url)
-        }
-
-        const appMetadata = user.app_metadata as { role?: string; wedding_id?: string }
-        if (appMetadata.role !== 'couple') {
-            const url = request.nextUrl.clone()
-            const locale = pathname.split('/')[1]
-            url.pathname = `/${locale}/couple/login`
-            return NextResponse.redirect(url)
-        }
+    response ??= localize(request);
+    if (locale && request.method === "GET" && path !== "/demo/upload" && /^\/[^/]+\/upload$/.test(path) &&
+        !readUploadSession(request.cookies.get(uploadCookie)?.value)) {
+        response.cookies.set(uploadCookie, createUploadSession(), {
+            maxAge: uploadSessionSeconds, httpOnly: true, sameSite: "lax", path: "/",
+            secure: process.env.NODE_ENV === "production",
+        });
     }
-
-    if (pathnameWithoutLocale === '/couple/login' && user) {
-        const appMetadata = user.app_metadata as { role?: string; wedding_id?: string }
-        if (appMetadata.role === 'couple' && appMetadata.wedding_id) {
-            const url = request.nextUrl.clone()
-            const locale = pathname.split('/')[1]
-            url.pathname = `/${locale}/couple/weddings/${appMetadata.wedding_id}`
-            return NextResponse.redirect(url)
-        }
+    response.headers.set("Content-Security-Policy", policy);
+    if (/^\/gallery\/|^\/[^/]+\/g\//.test(path)) {
+        response.headers.set("Referrer-Policy", "no-referrer");
+        response.headers.set("Cache-Control", "private, no-store");
+        response.headers.set("X-Robots-Tag", "noindex, nofollow");
     }
-
-    return supabaseResponse
+    for (const { name, value, options } of pendingCookies) response.cookies.set(name, value, options);
+    return response;
 }
 
 export const config = {
-    matcher: [
-        '/',
-        '/((?!api|_next|.*\\..*).*)',
-    ],
-}
+    matcher: ["/", "/((?!api(?:/|$)|_next(?:/|$)|.*\\..*).*)"],
+};

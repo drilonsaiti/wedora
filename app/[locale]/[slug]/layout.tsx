@@ -1,5 +1,5 @@
 import {generateWeddingTheme} from '@/lib/theme';
-import {getWeddingBySlug} from '@/actions/wedding';
+import {getWeddingBySlug} from '@/lib/public-wedding';
 import {notFound} from 'next/navigation';
 
 export default async function WeddingLayout({

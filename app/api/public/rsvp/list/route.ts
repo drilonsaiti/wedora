@@ -1,128 +1,47 @@
-import {NextResponse} from "next/server";
-
-import {enforceRsvpRateLimit, resolveRsvpApiActor, RsvpApiError,} from "@/lib/rsvp-auth";
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { enforceRsvpRateLimit, resolveRsvpApiActor, RsvpApiError } from "@/lib/rsvp-auth";
+import { rsvpGuestFields, serializeGuest } from "@/lib/guest-rsvp";
 
 export const dynamic = "force-dynamic";
 
-const READ_RATE_LIMIT = 30;
-const RATE_WINDOW_SECONDS = 60;
-const DEFAULT_LIMIT = 100;
-const MAX_LIMIT = 500;
+const params = z.object({
+    weddingSlug: z.string().trim().min(1).max(60),
+    status: z.enum(["pending", "confirmed", "declined"]).optional(),
+    limit: z.coerce.number().int().min(1).max(500).default(100),
+    offset: z.coerce.number().int().min(0).max(100_000).default(0),
+    after: z.string().uuid().optional(),
+});
 
-function jsonError(
-    status: number,
-    code: string,
-    message: string,
-    retryAfterSeconds?: number
-) {
-    return NextResponse.json(
-        {error: message, code},
-        {
-            status,
-            headers: {
-                "Cache-Control": "no-store",
-                ...(retryAfterSeconds
-                    ? {"Retry-After": String(retryAfterSeconds)}
-                    : {}),
-            },
-        }
-    );
-}
-
-/*
- * GET /api/public/rsvp/list?weddingSlug=...&status=confirmed&limit=100&offset=0
- * Authorization: Bearer <wedding RSVP API key>
- *
- * Bulk export for an external site that wants to mirror the full guest
- * list + RSVP state (e.g. to render its own "who's coming" page or to
- * reconcile a spreadsheet), rather than looking guests up one at a time.
- */
 export async function GET(request: Request) {
+    const headers = { "Cache-Control": "no-store" };
     try {
-        const {searchParams} = new URL(request.url);
-
-        const weddingSlug = searchParams.get("weddingSlug");
-        const statusFilter = searchParams.get("status");
-
-        if (
-            statusFilter &&
-            !["pending", "confirmed", "declined"].includes(statusFilter)
-        ) {
-            return jsonError(400, "VALIDATION_ERROR", "Invalid status filter");
-        }
-
-        const limit = Math.min(
-            MAX_LIMIT,
-            Math.max(1, Number(searchParams.get("limit")) || DEFAULT_LIMIT)
-        );
-
-        const offset = Math.max(0, Number(searchParams.get("offset")) || 0);
+        const parsed = params.safeParse(Object.fromEntries(new URL(request.url).searchParams));
+        if (!parsed.success) throw new RsvpApiError(400, "VALIDATION_ERROR", "Invalid wedding or pagination");
+        const { weddingSlug, status, limit, offset, after } = parsed.data;
+        if (after && offset) throw new RsvpApiError(400, "VALIDATION_ERROR", "Use either after or offset");
 
         const actor = await resolveRsvpApiActor(request, weddingSlug);
+        await enforceRsvpRateLimit(actor, "list", 30);
 
-        await enforceRsvpRateLimit(
-            actor.service,
-            actor.wedding.id,
-            actor.apiKeyHash,
-            READ_RATE_LIMIT,
-            RATE_WINDOW_SECONDS
-        );
+        let query = actor.service.from("guests").select(rsvpGuestFields, { count: "exact" })
+            .eq("wedding_id", actor.wedding.id);
+        if (status) query = query.eq("rsvp_status", status);
+        if (after) query = query.gt("id", after);
+        const { data, error, count } = await query.order("id").range(offset, offset + limit - 1);
+        if (error) throw new RsvpApiError(500, "LIST_FAILED", "Unable to load guests");
 
-        let query = actor.service
-            .from("guests")
-            .select(
-                "id, first_name, last_name, rsvp_status, rsvp_party_size, rsvp_note, rsvp_responded_at",
-                {count: "exact"}
-            )
-            .eq("wedding_id", actor.wedding.id)
-            .order("last_name", {ascending: true})
-            .order("first_name", {ascending: true})
-            .range(offset, offset + limit - 1);
-
-        if (statusFilter) {
-            query = query.eq(
-                "rsvp_status",
-                statusFilter as "pending" | "confirmed" | "declined"
-            );
-        }
-
-        const {data, error, count} = await query;
-
-        if (error) {
-            console.error("RSVP list query failed:", error);
-
-            return jsonError(500, "LIST_FAILED", "Unable to load guests");
-        }
-
-        return NextResponse.json(
-            {
-                guests: (data ?? []).map((guest) => ({
-                    id: guest.id,
-                    firstName: guest.first_name,
-                    lastName: guest.last_name,
-                    rsvpStatus: guest.rsvp_status,
-                    rsvpPartySize: guest.rsvp_party_size,
-                    rsvpNote: guest.rsvp_note,
-                    rsvpRespondedAt: guest.rsvp_responded_at,
-                })),
-                total: count ?? 0,
-                limit,
-                offset,
-            },
-            {headers: {"Cache-Control": "no-store"}}
-        );
+        return NextResponse.json({
+            guests: (data ?? []).map(serializeGuest), total: count ?? 0, limit, offset,
+            nextCursor: data?.length === limit ? data.at(-1)?.id : null,
+        }, { headers });
     } catch (error) {
-        if (error instanceof RsvpApiError) {
-            return jsonError(
-                error.status,
-                error.code,
-                error.message,
-                error.retryAfterSeconds
-            );
-        }
-
-        console.error("RSVP list route error:", error);
-
-        return jsonError(500, "UNEXPECTED_ERROR", "Unexpected error");
+        if (error instanceof RsvpApiError) return NextResponse.json({ error: error.message, code: error.code }, {
+            status: error.status, headers: error.retryAfterSeconds
+                ? { ...headers, "Retry-After": String(error.retryAfterSeconds) }
+                : headers,
+        });
+        console.error("Unexpected RSVP list failure");
+        return NextResponse.json({ error: "Unexpected error", code: "UNEXPECTED_ERROR" }, { status: 500, headers });
     }
 }

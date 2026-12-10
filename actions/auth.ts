@@ -1,223 +1,102 @@
 "use server";
 
 import { headers } from "next/headers";
+import { z } from "zod";
 
+import { hasCoupleAccess } from "@/lib/couple-access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
 import {
     LOGIN_EMAIL_RATE_LIMIT_MAX,
     LOGIN_IP_RATE_LIMIT_MAX,
     LOGIN_RATE_LIMIT_WINDOW_SECONDS,
-    buildEmailRateLimitKey,
-    buildIpRateLimitKey,
-    extractClientIp,
-    getLoginRateLimitSecret,
+    normalizeLoginEmail,
     type LoginRole,
 } from "@/lib/login-rate-limit";
 
-/*
- * Both login forms used to call supabase.auth.signInWithPassword()
- * directly from the browser. That's fine for Supabase's own project-wide
- * Auth rate limits, but leaves no app-level control over repeated failed
- * attempts against one account or from one source. Moving the sign-in
- * itself behind these Server Actions is what makes a rate-limit check
- * enforceable at all -- it runs before Supabase Auth is ever touched, and
- * (unlike a client-side check) can't be skipped by calling the API
- * directly or disabling JS.
- */
+export type LoginErrorCode = "RATE_LIMITED" | "INVALID_CREDENTIALS" | "ACCESS_DENIED" | "UNKNOWN";
+type LoginFailure = { success: false; code: LoginErrorCode; retryAfterSeconds?: number };
+export type AdminLoginResult = { success: true } | LoginFailure;
+export type CoupleLoginResult = { success: true; weddingId: string; needsPasswordChange?: true } | LoginFailure;
 
-export type LoginErrorCode =
-    | "RATE_LIMITED"
-    | "INVALID_CREDENTIALS"
-    | "ACCESS_DENIED"
-    | "UNKNOWN";
+const credentialsSchema = z.object({
+    email: z.string().trim().max(254).email(),
+    password: z.string().min(1).max(1024),
+});
 
-export type AdminLoginResult =
-    | { success: true }
-    | { success: false; code: LoginErrorCode; retryAfterSeconds?: number };
-
-export type CoupleLoginResult =
-    | { success: true; weddingId: string }
-    | { success: false; code: LoginErrorCode; retryAfterSeconds?: number };
-
-type RpcError = {
-    message: string;
-    code?: string;
-};
-
-type RpcClient = {
-    rpc<T>(
-        name: string,
-        args?: Record<string, unknown>
-    ): Promise<{ data: T | null; error: RpcError | null }>;
-};
-
-function getRpcClient(supabase: ReturnType<typeof createServiceClient>): RpcClient {
-    /*
-     * consume_login_rate_bucket is added by
-     * supabase/migrations/20260922100000_login_rate_limit.sql. This cast
-     * keeps the action compiling before generated Supabase types are
-     * refreshed, same as actions/upload.ts's getRpcClient.
-     */
-    return supabase as unknown as RpcClient;
-}
-
-/**
- * Checks (and consumes) both the per-email and per-IP login rate-limit
- * buckets. Returns 0 when the attempt is allowed through, otherwise the
- * number of seconds until the caller should retry.
- *
- * Throws if the rate-limit check itself can't be completed (RPC/database
- * error) -- callers must treat that as "deny", not "allow": failing open
- * here would mean a database hiccup silently turns off login rate
- * limiting, which is a worse outcome than briefly refusing legitimate
- * logins. This mirrors how actions/upload.ts's preflight treats an RPC
- * error as a failure, not a pass-through.
- */
-async function checkLoginRateLimit(role: LoginRole, email: string): Promise<number> {
-    const secret = getLoginRateLimitSecret();
-    const emailKey = buildEmailRateLimitKey(role, email, secret);
-
-    const requestHeaders = await headers();
-    const ip = extractClientIp(requestHeaders);
-    const ipKey = ip ? buildIpRateLimitKey(role, ip, secret) : null;
-
-    const rpc = getRpcClient(createServiceClient());
-
-    const { data: emailRetry, error: emailError } = await rpc.rpc<number>(
-        "consume_login_rate_bucket",
-        {
-            p_key_hash: emailKey,
-            p_limit: LOGIN_EMAIL_RATE_LIMIT_MAX,
-            p_window_seconds: LOGIN_RATE_LIMIT_WINDOW_SECONDS,
-        }
-    );
-
-    if (emailError) {
-        console.error("Login rate-limit check failed (email bucket):", emailError);
-        throw new Error("RATE_LIMIT_CHECK_FAILED");
-    }
-
-    if (emailRetry && emailRetry > 0) {
-        return emailRetry;
-    }
-
-    if (!ipKey) {
-        return 0;
-    }
-
-    const { data: ipRetry, error: ipError } = await rpc.rpc<number>(
-        "consume_login_rate_bucket",
-        {
-            p_key_hash: ipKey,
-            p_limit: LOGIN_IP_RATE_LIMIT_MAX,
-            p_window_seconds: LOGIN_RATE_LIMIT_WINDOW_SECONDS,
-        }
-    );
-
-    if (ipError) {
-        console.error("Login rate-limit check failed (IP bucket):", ipError);
-        throw new Error("RATE_LIMIT_CHECK_FAILED");
-    }
-
-    return ipRetry ?? 0;
-}
-
-type AuthenticatedUser = {
-    id: string;
-    app_metadata: Record<string, unknown>;
-};
-
-async function attemptLogin(
-    role: LoginRole,
-    email: string,
-    password: string
-): Promise<
-    | { ok: true; user: AuthenticatedUser }
-    | { ok: false; code: LoginErrorCode; retryAfterSeconds?: number }
-> {
-    let retryAfterSeconds: number;
-
-    try {
-        retryAfterSeconds = await checkLoginRateLimit(role, email);
-    } catch {
-        return { ok: false, code: "UNKNOWN" };
-    }
-
-    if (retryAfterSeconds > 0) {
-        return { ok: false, code: "RATE_LIMITED", retryAfterSeconds };
-    }
-
-    const supabase = await createClient();
-
-    const { data, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
-    });
-
-    if (authError || !data.user) {
-        return { ok: false, code: "INVALID_CREDENTIALS" };
-    }
-
-    return { ok: true, user: data.user };
-}
-
-export async function loginAdmin(
-    email: string,
-    password: string
-): Promise<AdminLoginResult> {
-    const attempt = await attemptLogin("admin", email, password);
-
-    if (!attempt.ok) {
-        return {
-            success: false,
-            code: attempt.code,
-            retryAfterSeconds: attempt.retryAfterSeconds,
-        };
-    }
+async function checkLoginRateLimit(role: LoginRole, email: string) {
+    const ip = getTrustedClientIp(await headers());
+    if (!ip) return 0; // Supabase Auth continues to enforce its own provider limits.
 
     const service = createServiceClient();
-
-    const { data: admin } = await service
-        .from("admins")
-        .select("id")
-        .eq("id", attempt.user.id)
-        .single();
-
-    if (!admin) {
-        const supabase = await createClient();
-        await supabase.auth.signOut();
-
-        return { success: false, code: "ACCESS_DENIED" };
-    }
-
-    return { success: true };
+    const ipRetry = await consumeRequestBudget(
+        service, `login:${role}:source:${ip}`, LOGIN_IP_RATE_LIMIT_MAX, LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    );
+    if (ipRetry) return ipRetry;
+    return consumeRequestBudget(
+        service, `login:${role}:source-account:${ip}:${email}`, LOGIN_EMAIL_RATE_LIMIT_MAX, LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+    );
 }
 
-export async function loginCouple(
-    email: string,
-    password: string
-): Promise<CoupleLoginResult> {
+async function attemptLogin(role: LoginRole, email: string, password: string) {
+    const parsed = credentialsSchema.safeParse({ email, password });
+    if (!parsed.success) return { success: false, code: "INVALID_CREDENTIALS" } as const;
+
+    const normalizedEmail = normalizeLoginEmail(parsed.data.email);
+    try {
+        const retryAfterSeconds = await checkLoginRateLimit(role, normalizedEmail);
+        if (retryAfterSeconds) return { success: false, code: "RATE_LIMITED", retryAfterSeconds } as const;
+    } catch {
+        return { success: false, code: "UNKNOWN" } as const;
+    }
+
+    const auth = await createClient();
+    const { data, error } = await auth.auth.signInWithPassword({ email: normalizedEmail, password: parsed.data.password });
+    return error || !data.user
+        ? { success: false, code: "INVALID_CREDENTIALS" } as const
+        : { success: true, user: data.user, auth } as const;
+}
+
+export async function loginAdmin(email: string, password: string): Promise<AdminLoginResult> {
+    const attempt = await attemptLogin("admin", email, password);
+    if (!attempt.success) return attempt;
+
+    const { data: admin } = await createServiceClient().from("admins").select("id").eq("id", attempt.user.id).single();
+    if (admin) return { success: true };
+
+    await attempt.auth.auth.signOut();
+    return { success: false, code: "ACCESS_DENIED" };
+}
+
+export async function loginCouple(email: string, password: string): Promise<CoupleLoginResult> {
     const attempt = await attemptLogin("couple", email, password);
+    if (!attempt.success) return attempt;
 
-    if (!attempt.ok) {
-        return {
-            success: false,
-            code: attempt.code,
-            retryAfterSeconds: attempt.retryAfterSeconds,
-        };
+    const weddingId: unknown = attempt.user.app_metadata.wedding_id;
+    if (typeof weddingId === "string" && await hasCoupleAccess(createServiceClient(), attempt.user, weddingId, true)) {
+        if (attempt.user.app_metadata.must_change_password === true) {
+            return { success: true, weddingId, needsPasswordChange: true };
+        }
+        return { success: true, weddingId };
     }
 
-    const appMetadata = attempt.user.app_metadata as {
-        role?: string;
-        wedding_id?: string;
-    };
+    await attempt.auth.auth.signOut();
+    return { success: false, code: "ACCESS_DENIED" };
+}
 
-    if (appMetadata.role !== "couple" || !appMetadata.wedding_id) {
-        const supabase = await createClient();
-        await supabase.auth.signOut();
-
-        return { success: false, code: "ACCESS_DENIED" };
+export async function changeCouplePassword(password: string) {
+    if (!z.string().min(8).max(1024).safeParse(password).success) return { success: false };
+    const auth = await createClient();
+    const { data: { user } } = await auth.auth.getUser();
+    if (!user || user.app_metadata.role !== "couple") return { success: false };
+    const { error } = await auth.auth.updateUser({ password });
+    if (error) return { success: false };
+    if (user.app_metadata.must_change_password === true) {
+        const { error } = await createServiceClient().auth.admin.updateUserById(user.id, {
+            app_metadata: { ...user.app_metadata, must_change_password: false },
+        });
+        if (error) return { success: false };
     }
-
-    return { success: true, weddingId: appMetadata.wedding_id };
+    await auth.auth.signOut();
+    return { success: true };
 }

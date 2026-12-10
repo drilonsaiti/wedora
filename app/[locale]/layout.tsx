@@ -4,8 +4,8 @@ import "../globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/contexts/theme-provider";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages, getTranslations } from "next-intl/server";
-import { locales, type Locale } from "@/lib/i18n";
+import { getMessages } from "next-intl/server";
+import { locales } from "@/lib/i18n";
 import { notFound } from "next/navigation";
 import { Toaster } from "sonner";
 import { headers } from "next/headers";
@@ -27,21 +27,10 @@ const jost = Jost({
     display: "swap",
 });
 
-export async function generateMetadata({
-                                           params,
-                                       }: {
-    params: { locale: string };
-}): Promise<Metadata> {
-    const { locale } = await params;
-    const t = await getTranslations({ locale, namespace: "common" });
-
-    return {
-        title: "Wedding Photos",
-        description: "Share your wedding memories",
-        viewport: "width=device-width, initial-scale=1, maximum-scale=1",
-        // themeColor: '#faf7f4', // themeColor is deprecated in Metadata, use viewport instead if needed
-    };
-}
+export const metadata: Metadata = {
+    title: "Wedding Photos",
+    description: "Share your wedding memories",
+};
 
 export default async function RootLayout({
                                              children,
@@ -55,7 +44,7 @@ export default async function RootLayout({
     const { locale } = await params;
 
     // Validate that the incoming `locale` parameter is valid
-    if (!locales.includes(locale as any)) {
+    if (!locales.some((entry) => entry === locale)) {
         notFound();
     }
 
@@ -63,10 +52,7 @@ export default async function RootLayout({
     // side is the easiest way to get started
     const messages = await getMessages();
 
-    // Set by middleware.ts on every request (see lib/csp.ts for why this
-    // replaced a hardcoded script hash). Reading it here is what makes
-    // every route under this layout dynamically rendered -- see lib/csp.ts
-    // for that trade-off.
+    // The locale proxy assigns a fresh nonce to each page request.
     const nonce = (await headers()).get("x-nonce") ?? undefined;
 
     return (

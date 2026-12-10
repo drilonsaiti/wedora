@@ -68,7 +68,7 @@ export function CoupleLoginForm() {
                 return;
             }
 
-            router.push(`/couple/weddings/${result.weddingId}`);
+            router.push(result.needsPasswordChange ? "/couple/reset-password" : `/couple/weddings/${result.weddingId}`);
 
             router.refresh();
         } catch {
