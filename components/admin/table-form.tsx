@@ -453,7 +453,7 @@ export function TableForm({
                                         )
                                     }
                                     className={cn(
-                                        'group flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 transition-all',
+                                        'group flex min-h-[82px] flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 transition',
                                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20',
 
                                         active

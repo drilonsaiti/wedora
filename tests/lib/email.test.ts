@@ -176,23 +176,71 @@ describe("rsvpNotificationEmail", () => {
             partySize: 2,
         });
 
-        expect(subject).toContain("Elira Krasniqi");
+        expect(subject).toBe("RSVP from Elira Krasniqi: attending");
         expect(html).toContain("Sara &amp; Drilon");
-        expect(html).toContain("Elira Krasniqi");
-        expect(html).toContain("2");
+        expect(html).toContain("<strong>Elira Krasniqi</strong>");
+        expect(html).toContain("Party size: 2");
+    });
+
+    it("keeps names readable in the plain-text subject but escapes them in html", async () => {
+        const { rsvpNotificationEmail } = await import("@/lib/email");
+
+        const { subject, html } = rsvpNotificationEmail({
+            weddingName: "Ana & Ben",
+            guestName: "Liam O'Brien <script>",
+            status: "declined",
+        });
+
+        expect(subject).toBe("RSVP from Liam O'Brien <script>: not attending");
+        expect(html).toContain("Liam O&#39;Brien &lt;script&gt;");
+        expect(html).not.toContain("<script>");
+    });
+
+    it("uses the wedding's email language and falls back to English", async () => {
+        const { rsvpNotificationEmail } = await import("@/lib/email");
+
+        expect(rsvpNotificationEmail({ weddingName: "A & B", guestName: "Ema", status: "confirmed", locale: "de" }).subject)
+            .toBe("Rückmeldung von Ema: kommt");
+        expect(rsvpNotificationEmail({ weddingName: "A & B", guestName: "Ema", status: "pending", locale: "xx" }).subject)
+            .toBe("RSVP from Ema: pending");
     });
 });
 
-describe("photoUploadNotificationEmail", () => {
-    it('falls back to "A guest" when no guest name is provided', async () => {
-        const { photoUploadNotificationEmail } = await import("@/lib/email");
+describe("photoUploadDigestEmail", () => {
+    it("summarises several uploads in one email", async () => {
+        const { photoUploadDigestEmail } = await import("@/lib/email");
 
-        const { subject, html } = photoUploadNotificationEmail({
+        const { subject, html } = photoUploadDigestEmail({
             weddingName: "Sara & Drilon",
-            guestName: null,
+            count: 12,
+            latestGuestName: "Ben",
         });
 
-        expect(subject).toContain("A guest");
-        expect(html).toContain("A guest");
+        expect(subject).toBe("12 new photos for Sara & Drilon");
+        expect(html).toContain("Guests added 12 photos");
+        expect(html).toContain("<strong>Ben</strong>");
+    });
+
+    it("uses the singular form and a fallback wedding name", async () => {
+        const { photoUploadDigestEmail } = await import("@/lib/email");
+
+        const { subject, html } = photoUploadDigestEmail({ weddingName: " ", count: 1, latestGuestName: null });
+
+        expect(subject).toBe("1 new photo for your wedding");
+        expect(html).toContain("A guest added 1 photo");
+        expect(html).not.toContain("Latest from");
+    });
+
+    it("formats every language", async () => {
+        const { photoUploadDigestEmail } = await import("@/lib/email");
+        const { emailLocales } = await import("@/lib/email-copy");
+
+        for (const locale of emailLocales) {
+            for (const count of [1, 3]) {
+                const { subject, html } = photoUploadDigestEmail({ weddingName: "A & B", count, latestGuestName: "Ema", locale });
+                expect(subject).toContain(String(count));
+                expect(html).toContain("Ema");
+            }
+        }
     });
 });

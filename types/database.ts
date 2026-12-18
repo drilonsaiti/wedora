@@ -147,6 +147,19 @@ export type Database = {
                 Update: Partial<PhotoZipExportRow>;
                 Relationships: [];
             };
+            photo_upload_notifications: {
+                Row: {
+                    wedding_id: string;
+                    pending_count: number;
+                    latest_guest_name: string | null;
+                    notify_at: string;
+                    attempts: number;
+                    updated_at: string;
+                };
+                Insert: { wedding_id: string; notify_at: string; pending_count?: number; latest_guest_name?: string | null };
+                Update: { notify_at?: string; attempts?: number; updated_at?: string };
+                Relationships: [];
+            };
             rsvp_changes: {
                 Row: RsvpChangeRow;
                 Insert: Omit<RsvpChangeRow, "id" | "created_at" | "notification_attempts">;
@@ -536,6 +549,7 @@ export type Database = {
                     max_photos_total: number | null;
                     max_photos_per_guest: number | null;
                     photo_retention_days: number | null;
+                    notification_locale: string;
                 };
                 Insert: {
                     enable_couple_login?: boolean;
@@ -547,6 +561,7 @@ export type Database = {
                     max_photos_total?: number | null;
                     max_photos_per_guest?: number | null;
                     photo_retention_days?: number | null;
+                    notification_locale?: string;
                 };
                 Update: {
                     enable_couple_login?: boolean;
@@ -558,6 +573,7 @@ export type Database = {
                     max_photos_total?: number | null;
                     max_photos_per_guest?: number | null;
                     photo_retention_days?: number | null;
+                    notification_locale?: string;
                 };
                 Relationships: [
                     {
@@ -669,6 +685,14 @@ export type Database = {
                     p_actor_key_id: string | null; p_token: string | null; p_expected_version: number | null;
                 };
                 Returns: Database["public"]["Tables"]["guests"]["Row"][];
+            };
+            enqueue_photo_upload_notification: {
+                Args: { p_wedding_id: string; p_guest_name: string | null; p_delay_seconds: number };
+                Returns: undefined;
+            };
+            complete_photo_upload_notification: {
+                Args: { p_wedding_id: string; p_delivered: number; p_delay_seconds: number };
+                Returns: undefined;
             };
             consume_login_rate_bucket: {
                 Args: { p_key_hash: string; p_limit: number; p_window_seconds: number };
@@ -824,6 +848,10 @@ export const Constants = {
 } as const;
 
 export type Photo = Database["public"]["Tables"]["photos"]["Row"];
+/** A photo row as listed in the dashboard, with its thumbnail already signed. */
+export type ListedPhoto = Photo & { thumbUrl?: string | null };
+/** Position after the last listed photo (newest first), for the next page. */
+export type PhotoPageCursor = { createdAt: string; id: string };
 export type PhotoInsert = Database["public"]["Tables"]["photos"]["Insert"];
 export type PhotoUpdate = Database["public"]["Tables"]["photos"]["Update"];
 export type Event = Database["public"]["Tables"]["events"]["Row"];

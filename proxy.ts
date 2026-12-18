@@ -11,6 +11,8 @@ import { buildContentSecurityPolicy } from "@/lib/csp";
 const localize = createI18nMiddleware({ locales, defaultLocale, localePrefix: "always" });
 const localePrefix = new RegExp(`^/(${locales.join("|")})(?=/|$)`);
 const protectedPath = /^\/(admin|couple)\/weddings(?:\/|$)/;
+// Wedding pages where guests search or upload; they share one signed browser session for rate limits.
+const guestPage = /^\/(?!(?:admin|couple|demo|gallery|success)(?:\/|$))[^/]+(?:\/(?:find-seat|upload))?$/;
 
 export async function proxy(request: NextRequest) {
     const locale = request.nextUrl.pathname.match(localePrefix)?.[1];
@@ -48,7 +50,7 @@ export async function proxy(request: NextRequest) {
         }
     }
     response ??= localize(request);
-    if (locale && request.method === "GET" && path !== "/demo/upload" && /^\/[^/]+\/upload$/.test(path) &&
+    if (locale && request.method === "GET" && guestPage.test(path) &&
         !readUploadSession(request.cookies.get(uploadCookie)?.value)) {
         response.cookies.set(uploadCookie, createUploadSession(), {
             maxAge: uploadSessionSeconds, httpOnly: true, sameSite: "lax", path: "/",

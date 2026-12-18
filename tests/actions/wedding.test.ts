@@ -11,7 +11,7 @@ const fixture = {
     groom_email: "alex@example.test", bride_email: "sam@example.test",
     slug: "sample-wedding", wedding_date: "2099-06-20",
     theme_hue: 355, enable_find_seat: true, enable_photo_upload: true,
-    auto_approve_uploads: false, plan: "basic" as const, addons: [],
+    auto_approve_uploads: false, plan: "basic" as const, addons: [], notification_locale: "en" as const,
 };
 const weddingId = "10000000-1111-4111-8111-111111111111";
 

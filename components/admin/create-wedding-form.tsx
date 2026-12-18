@@ -20,7 +20,8 @@ import {
     Palette,
     Users,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { localeNames, locales, type Locale } from "@/lib/i18n";
 import {useForm, useWatch} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
@@ -53,6 +54,8 @@ export function CreateWeddingForm({
     const t = useTranslations("dashboard");
 
     const tw = useTranslations("weddings");
+
+    const uiLocale = useLocale();
 
     const [serverError, setServerError] = useState<string | null>(null);
 
@@ -89,6 +92,8 @@ export function CreateWeddingForm({
             enable_photo_upload: true,
             plan: "basic",
             addons: [],
+            // Default the couple's emails to the language the operator is using.
+            notification_locale: (locales as readonly string[]).includes(uiLocale) ? uiLocale as Locale : "en",
         },
     });
 
@@ -361,6 +366,26 @@ export function CreateWeddingForm({
                                 className="input-wedding h-12"
                             />
                         </FormField>
+                    </div>
+
+                    <div className="mt-4">
+                        <FormField label={tw("notificationLocale")}>
+                            <select
+                                {...register("notification_locale")}
+                                aria-label={tw("notificationLocale")}
+                                aria-describedby="notification-locale-hint"
+                                className="input-wedding h-12 bg-background text-foreground"
+                            >
+                                {locales.map((code) => (
+                                    <option key={code} value={code}>
+                                        {localeNames[code]}
+                                    </option>
+                                ))}
+                            </select>
+                        </FormField>
+                        <p id="notification-locale-hint" className="mt-1.5 text-[10px] leading-5 text-muted-foreground">
+                            {tw("notificationLocaleHint")}
+                        </p>
                     </div>
 
                     <div className="mt-4 rounded-xl bg-secondary/35 px-4 py-3">

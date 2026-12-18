@@ -20,14 +20,14 @@ Copy `.env.example` to `.env.local` and supply local connection values. Create a
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser-safe Supabase connection values. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for tenant-scoped operations and Storage. |
 | `NEXT_PUBLIC_APP_URL` | Public base URL for generated share links. |
-| `CRON_SECRET` | Bearer credential for Vercel's two schedules. |
+| `CRON_SECRET` | Bearer credential for Vercel's two schedules. Use at least 16 random characters (`openssl rand -base64 32`). Empty, short or placeholder values are ignored, so the endpoints stay closed. |
 | `ZIP_WORKER_SECRET` | Optional separate bearer credential for an external ZIP worker scheduler. |
-| `LOGIN_RATE_LIMIT_SECRET`, `UPLOAD_RATE_LIMIT_SECRET` | Optional dedicated HMAC secrets. The service-role key is the fallback. |
-| `TRUSTED_CLIENT_IP_HEADER` | Self-hosted ingress header containing one normalized client IP. Configure it only when the ingress strips external values and supplies its own. Vercel uses its platform-provided forwarded header. |
+| `LOGIN_RATE_LIMIT_SECRET`, `UPLOAD_RATE_LIMIT_SECRET` | Optional dedicated HMAC secrets. The service-role key is the fallback, also when a variable is set but empty or still holds the `.env.example` placeholder. |
+| `TRUSTED_CLIENT_IP_HEADER` | Self-hosted ingress header containing one normalized client IP. Configure it only when the ingress strips external values and supplies its own. Vercel uses its platform-provided forwarded header. Without it, guest lookups fall back to per-browser and per-wedding limits and logins to a per-account limit. |
 | `MAX_FILE_SIZE_MB` | Optional upload limit up to 4 MiB. |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Optional notifications and verified sender. |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Optional notifications and verified sender. RSVP emails and photo digests use each wedding's email language. |
 
-Keep production values in hosting configuration. CI builds use loopback placeholders. The locale proxy sets CSP and request nonces. Public photo reads and credentialed API responses use no-store. Configure HTTPS at the production ingress.
+Keep production values in hosting configuration. CI builds use loopback placeholders. The locale proxy sets CSP and request nonces. Credentialed API responses use no-store. Gallery images may be kept by the viewer's own browser for five minutes (`private`), never by a shared cache. Configure HTTPS at the production ingress.
 
 ### Database setup and upgrades
 
@@ -41,9 +41,9 @@ The browser uses the published Supabase key for Auth and never receives the serv
 
 ## Guest features
 
-- **Seat lookup.** Enter a first and last name. The lookup is rate-limited and returns a unique matching assignment with a venue map. For duplicate names, the organizer can share a personal link on entitled weddings. Those links are bearer credentials.
+- **Seat lookup.** Enter a first and last name. The lookup returns a unique matching assignment with a venue map. Limits apply per browser (20 a minute), per network address (120) and per wedding (600), so guests sharing venue Wi-Fi are not blocked by each other. When a limit is hit, the page says so and retries by itself. For duplicate names, the organizer can share a personal link on entitled weddings. Those links are bearer credentials.
 - **Photo upload.** Input files are limited to 4 MiB by default. JPEG, PNG, WebP and supported single-image HEIF are decoded with pixel and time limits and saved as optimized WebP plus a 300×300 thumbnail. Uploads start private. The gallery includes only photos that are approved, marked public and visible. Auto-approval is an explicit per-wedding setting. Anonymous limits operate per source and browser session, with a hard cap per wedding.
-- **Shared gallery.** New links expire after 30 days by default. The gallery validates the token, expiry and current entitlement on each page and media request. Revocation, hiding and retirement take effect for future media requests. Users can retain already-downloaded photos. Signed links issued by earlier releases can remain usable until they expire, and operators should replace any links known to have been exposed.
+- **Shared gallery.** New links expire after 30 days by default. The gallery validates the token, expiry and current entitlement on each page and media request. Revocation, hiding and retirement take effect for new media requests at once; a browser that already loaded an image may show it for up to five more minutes. Users can retain already-downloaded photos. Signed links issued by earlier releases can remain usable until they expire, and operators should replace any links known to have been exposed.
 - **Exports.** The dashboard streams smaller archives and queues large albums. Archive downloads are limited to the original requesting user, their current permission and the export's expiry. Completed jobs are retained for 24 hours. Very large albums can exceed the configured archive byte limit.
 
 ## RSVP API
@@ -68,7 +68,7 @@ Before reopening any wedding affected by the original public-roster or gallery e
 
 ## Deployment and checks
 
-`vercel.json` schedules photo retention at 03:00 UTC and the export/cleanup worker every minute. Use a Vercel plan that supports minute-level cron, or use an authenticated external scheduler and adjust the deployment configuration. Confirm the project's Storage object-size limit and function runtime budgets with representative wedding assets in staging.
+`vercel.json` schedules photo retention at 03:00 UTC and the export/cleanup worker every minute. The worker also sends the couple's emails: RSVPs as they come in, and new photos as one digest per wedding at most every 15 minutes. Use a Vercel plan that supports minute-level cron, or use an authenticated external scheduler and adjust the deployment configuration. Confirm the project's Storage object-size limit and function runtime budgets with representative wedding assets in staging.
 
 ```sh
 npx tsc --noEmit

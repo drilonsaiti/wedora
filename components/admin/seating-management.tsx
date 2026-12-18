@@ -30,7 +30,6 @@ import {
     Users,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Papa from "papaparse";
 
 import {
     bulkImportGuestsAction,
@@ -42,7 +41,6 @@ import { updateGuestRsvpAction } from "@/actions/rsvp";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getWeddingEntitlements } from "@/lib/plans";
 import { GuestForm } from "@/components/admin/guest-form";
-import { RsvpTrendChart } from "@/components/admin/rsvp-trend-chart";
 import { TableForm } from "@/components/admin/table-form";
 import { GuestAvatar } from "@/components/guest-avatar";
 import { Modal } from "@/components/ui/modal";
@@ -76,6 +74,15 @@ function SeatingDesignerLoading() {
         </div>
     );
 }
+
+// The chart library is large; load it after the page, only where the chart shows.
+const RsvpTrendChart = dynamic(
+    () => import("@/components/admin/rsvp-trend-chart").then((module) => module.RsvpTrendChart),
+    {
+        ssr: false,
+        loading: () => <div aria-hidden className="h-[27rem] animate-pulse rounded-[1.5rem] bg-secondary/40" />,
+    },
+);
 
 const SeatingDesigner = dynamic(
     () =>
@@ -181,13 +188,16 @@ function normalizeHeader(header: string): string {
         .replace(/[\s-]+/g, "_");
 }
 
-function parseGuestsCsv(csvText: string): {
+async function parseGuestsCsv(csvText: string): Promise<{
     rows: {
         firstName: string;
         lastName: string;
     }[];
     error: "empty" | "noNameColumns" | null;
-} {
+}> {
+    // Loaded only when someone imports a CSV.
+    const { default: Papa } = await import("papaparse");
+
     const parsed = Papa.parse<Record<string, string>>(csvText, {
         header: true,
         skipEmptyLines: true,
@@ -696,7 +706,7 @@ export function SeatingManagement({
                 return;
             }
 
-            const { rows, error: parseError } = parseGuestsCsv(text);
+            const { rows, error: parseError } = await parseGuestsCsv(text);
 
             if (parseError === "empty") {
                 toast.error(t("csvImport.emptyFile"));
@@ -1135,7 +1145,7 @@ export function SeatingManagement({
                                         return (
                                             <div
                                                 key={table.id}
-                                                className="group relative rounded-[1.5rem] border border-border/70 bg-card/80 p-5 shadow-sm transition-all hover:border-border hover:shadow-md"
+                                                className="group relative rounded-[1.5rem] border border-border/70 bg-card/80 p-5 shadow-sm transition hover:border-border hover:shadow-md"
                                             >
                                                 {/* Actions */}
                                                 <div className="absolute right-3 top-3 flex items-center gap-1">
@@ -1208,7 +1218,7 @@ export function SeatingManagement({
 
                                                     <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
                                                         <div
-                                                            className="h-full rounded-full bg-foreground transition-all"
+                                                            className="h-full rounded-full bg-foreground transition-[width]"
                                                             style={{
                                                                 width: `${Math.min(
                                                                     100,
@@ -1487,7 +1497,7 @@ function TabButton({
             type="button"
             onClick={onClick}
             className={cn(
-                "flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition-all",
+                "flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-medium transition",
                 active
                     ? "bg-foreground text-background shadow-sm"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",

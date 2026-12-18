@@ -202,6 +202,28 @@ describe('loginAdmin', () => {
         expect(service.rpc).toHaveBeenCalledTimes(1)
     })
 
+    it('still limits attempts per account when no trusted client address is available', async () => {
+        vi.stubEnv('VERCEL', '')
+        vi.mocked(headers).mockResolvedValue(
+            makeHeaders({}) as unknown as Awaited<ReturnType<typeof headers>>
+        )
+        const service = makeServiceClient({ rpcResults: [{ data: 600, error: null }] })
+        vi.mocked(createServiceClient).mockReturnValue(
+            service as unknown as ReturnType<typeof createServiceClient>
+        )
+        const authClient = makeAuthClient({})
+        vi.mocked(createClient).mockResolvedValue(
+            authClient as unknown as Awaited<ReturnType<typeof createClient>>
+        )
+
+        const result = await loginAdmin('Owner@Example.com', 'guess')
+
+        expect(result).toEqual({ success: false, code: 'RATE_LIMITED', retryAfterSeconds: 600 })
+        expect(authClient.auth.signInWithPassword).not.toHaveBeenCalled()
+        expect(service.rpc).toHaveBeenCalledTimes(1)
+        expect(service.rpc).toHaveBeenCalledWith('consume_login_rate_bucket', expect.objectContaining({ p_limit: 10 }))
+    })
+
     it('fails closed (denies) when the rate-limit RPC itself errors, rather than letting the attempt through', async () => {
         const service = makeServiceClient({
             rpcResults: [{ data: null, error: { message: 'connection reset' } }],

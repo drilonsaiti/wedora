@@ -119,7 +119,31 @@ try {
     assert.equal((await db.query("select id from public.weddings where id = $1", [wedding])).rows.length, 1);
     await db.query("select public.prune_wedora_rate_limits()");
 
-    console.log(`Replayed ${migrations.length} migrations and verified permissions, seating, RSVP and ZIP lifecycle.`);
+    // Photo-upload emails: uploads join one pending digest per wedding.
+    const queued = async () => (await db.query(
+        "select pending_count, latest_guest_name from public.photo_upload_notifications where wedding_id = $1", [wedding],
+    )).rows[0];
+    await db.query("select public.enqueue_photo_upload_notification($1, 'Ana', 900)", [wedding]);
+    await db.query("select public.enqueue_photo_upload_notification($1, null, 900)", [wedding]);
+    await db.query("select public.enqueue_photo_upload_notification($1, ' Ben ', 900)", [wedding]);
+    assert.deepEqual(await queued(), { pending_count: 3, latest_guest_name: "Ben" });
+    await db.query("select public.complete_photo_upload_notification($1, 2, 900)", [wedding]);
+    assert.equal((await queued()).pending_count, 1, "uploads during a send stay queued");
+    await db.query("select public.complete_photo_upload_notification($1, 5, 900)", [wedding]);
+    assert.equal(await queued(), undefined, "a fully delivered digest is removed");
+    assert.ok(!(await db.query(`select has_function_privilege('anon', 'public.enqueue_photo_upload_notification(uuid,text,integer)', 'execute')
+        or has_table_privilege('authenticated', 'public.photo_upload_notifications', 'select') as open`)).rows[0].open,
+        "notification queue is private");
+
+    const emailLocale = async () => (await db.query(
+        "select notification_locale from public.wedding_settings where wedding_id = $1", [wedding])).rows[0].notification_locale;
+    assert.equal(await emailLocale(), "en");
+    await db.query("select public.save_wedding_configuration($1, $2, '{}', $3)", [wedding, operator, { notification_locale: "mk" }]);
+    assert.equal(await emailLocale(), "mk");
+    await assert.rejects(db.query("select public.save_wedding_configuration($1, $2, '{}', $3)",
+        [wedding, operator, { notification_locale: "xx" }]), "unknown email languages are rejected");
+
+    console.log(`Replayed ${migrations.length} migrations and verified permissions, seating, RSVP, ZIP lifecycle and photo email digests.`);
 } catch (error) {
     console.error(error.message);
     if (error.where) console.error(error.where);

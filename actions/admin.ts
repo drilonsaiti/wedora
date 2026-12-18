@@ -5,7 +5,7 @@ import { randomBytes } from "node:crypto";
 import { hasCanonicalPhotoPaths } from "@/lib/photo-paths";
 import { drainStorageDeletions } from "@/lib/storage-deletions";
 
-import { revalidatePath, revalidateTag } from "next/cache";
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -13,7 +13,7 @@ import type { User } from "@supabase/supabase-js";
 
 import { hasCoupleAccess } from "@/lib/couple-access";
 import { photoUpdateSchema } from "@/schemas";
-import type { PhotoUpdate } from "@/types/database";
+import type { ListedPhoto, PhotoPageCursor, PhotoUpdate } from "@/types/database";
 import { getWeddingEntitlements, type WeddingEntitlements } from "@/lib/plans";
 
 type PhotoActorRole = "admin" | "owner" | "couple";
@@ -206,15 +206,10 @@ async function requirePhotoPathAccess(
 }
 
 function revalidateWeddingPhotos(weddingId: string) {
-    /* Current public-gallery tag. */
-    revalidateTag("gallery-photos", "max");
-
-    /* Preferred wedding-scoped tag. */
-    revalidateTag(`gallery-wedding-${weddingId}`, "max");
-
-    /* Legacy compatibility while old caches disappear. */
-    revalidateTag(`gallery-photos-${weddingId}`, "max");
-
+    /*
+     * Gallery pages read photos uncached (their access check runs on every
+     * request), so only the dashboard routes need revalidating.
+     */
     revalidatePath(`/admin/weddings/${weddingId}/photos`);
 
     revalidatePath(`/couple/weddings/${weddingId}/photos`);
@@ -601,6 +596,17 @@ export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
  * PHOTO LISTING
  * ============================================
  */
+const photoCursorSchema = z.object({ createdAt: z.iso.datetime({ offset: true }), id: z.string().uuid() });
+
+/*
+ * Lists one page of a wedding's photos, newest first.
+ *
+ * Pages continue from the last photo's (created_at, id) rather than an
+ * offset, so approving, hiding or deleting photos between pages never
+ * skips or repeats one. The total is counted on the first page only.
+ * Every thumbnail on the page is signed in one Storage call, so the grid
+ * needs no further request per photo.
+ */
 export async function getPhotosAction(
     weddingId: string | null,
     filters?: {
@@ -609,8 +615,8 @@ export async function getPhotosAction(
         approved?: boolean;
     },
     limit?: number,
-    offset?: number,
-) {
+    after?: PhotoPageCursor,
+): Promise<{ photos: ListedPhoto[]; total?: number; error?: string }> {
     try {
         if (!weddingId) {
             return {
@@ -620,7 +626,7 @@ export async function getPhotosAction(
             };
         }
 
-        const from = z.number().int().min(0).max(100_000).parse(offset ?? 0);
+        const cursor = photoCursorSchema.optional().parse(after);
         const pageSize = z.number().int().min(1).max(100).parse(limit ?? 50);
         filters = z.object({ favourite: z.boolean().optional(), hidden: z.boolean().optional(),
             approved: z.boolean().optional() }).optional().parse(filters);
@@ -629,12 +635,16 @@ export async function getPhotosAction(
 
         let query = supabase
             .from("photos")
-            .select("*", {
-                count: "exact",
-            })
+            .select("*", cursor ? undefined : { count: "exact" })
             .eq("wedding_id", weddingId)
             .order("created_at", { ascending: false }).order("id", { ascending: false })
-            .range(from, from + pageSize - 1);
+            .limit(pageSize);
+
+        if (cursor) {
+            query = query.or(
+                `created_at.lt.${cursor.createdAt},and(created_at.eq.${cursor.createdAt},id.lt.${cursor.id})`,
+            );
+        }
 
         if (filters?.favourite !== undefined) {
             query = query.eq("favourite", filters.favourite);
@@ -660,9 +670,28 @@ export async function getPhotosAction(
             };
         }
 
+        const rows = data ?? [];
+        const signable = rows.filter(hasCanonicalPhotoPaths);
+        const thumbs = new Map<string, string>();
+
+        if (signable.length > 0) {
+            const { data: signed, error: signError } = await supabase.storage
+                .from("thumbnails")
+                .createSignedUrls(signable.map((photo) => photo.thumbnail_path), 3600);
+
+            if (signError) {
+                // The grid falls back to signing thumbnails one by one.
+                console.error("Thumbnail signing failed:", signError);
+            }
+
+            for (const item of signed ?? []) {
+                if (item.path && item.signedUrl) thumbs.set(item.path, item.signedUrl);
+            }
+        }
+
         return {
-            photos: data ?? [],
-            total: count ?? 0,
+            photos: rows.map((photo) => ({ ...photo, thumbUrl: thumbs.get(photo.thumbnail_path) ?? null })),
+            total: cursor ? undefined : count ?? 0,
         };
     } catch (error) {
         console.error("Get photos action failed:", error);
@@ -895,8 +924,6 @@ export async function deleteGalleryTokenAction(
                 error: "Gallery link not found",
             };
         }
-
-        revalidateTag(`gallery-${tokenRecord.token}`, "max");
 
         revalidateWeddingPhotos(weddingId);
 

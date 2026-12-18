@@ -193,7 +193,7 @@ export default function GlobalError({
                         <button
                             type="button"
                             onClick={reset}
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#9a4b62] px-7 py-3 text-xs font-medium tracking-[0.06em] text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-[#9a4b62]/25 focus:ring-offset-2"
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#9a4b62] px-7 py-3 text-xs font-medium tracking-[0.06em] text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a4b62]/25 focus-visible:ring-offset-2"
                         >
                             <svg
                                 aria-hidden="true"
@@ -218,7 +218,7 @@ export default function GlobalError({
 
                         <Link
                             href="/"
-                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e1d9d2] bg-white px-7 py-3 text-xs font-medium tracking-[0.05em] text-[#231f1c] no-underline transition hover:-translate-y-0.5 hover:bg-[#f5f1ed] focus:outline-none focus:ring-2 focus:ring-[#9a4b62]/20 focus:ring-offset-2"
+                            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[#e1d9d2] bg-white px-7 py-3 text-xs font-medium tracking-[0.05em] text-[#231f1c] no-underline transition hover:-translate-y-0.5 hover:bg-[#f5f1ed] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9a4b62]/20 focus-visible:ring-offset-2"
                         >
                             {t.home}
                         </Link>

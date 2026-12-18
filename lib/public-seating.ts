@@ -1,5 +1,6 @@
 import "server-only";
 
+import { unstable_cache } from "next/cache";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getWeddingEntitlements } from "@/lib/plans";
 import type { Table, VenueElement } from "@/types/seating";
@@ -10,7 +11,7 @@ const publicSeatFields = `
     tables(id, number, shape, label), table_seats(seat_index)
 `;
 
-export async function getPublicSeatingLayout(weddingId: string) {
+async function loadPublicSeatingLayout(weddingId: string) {
     const service = createServiceClient();
     const [tables, venue] = await Promise.all([
         service.from("tables")
@@ -20,7 +21,21 @@ export async function getPublicSeatingLayout(weddingId: string) {
             .select("id, type, label, icon, shape, color, pos_x, pos_y, width, height")
             .eq("wedding_id", weddingId),
     ]);
+    // Never cache a failed read as an empty floor plan.
+    if (tables.error || venue.error) throw new Error("Unable to load seating layout");
     return { tables: (tables.data ?? []) as Table[], venueElements: (venue.data ?? []) as VenueElement[] };
+}
+
+/*
+ * The floor plan is the same for every guest of a wedding, so one cached
+ * copy serves every lookup. actions/seating.ts revalidates these tags
+ * whenever a table or venue element changes.
+ */
+export async function getPublicSeatingLayout(weddingId: string) {
+    return unstable_cache(loadPublicSeatingLayout, ["public-seating-layout", weddingId], {
+        tags: [`tables-${weddingId}`, `venue-elements-${weddingId}`],
+        revalidate: 300,
+    })(weddingId);
 }
 
 export async function lookupPublicSeat(weddingId: string, fullName: string) {

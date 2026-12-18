@@ -3,8 +3,10 @@
 import {useEffect, useState} from "react";
 import {Copy, KeyRound, Loader2, Trash2} from "lucide-react";
 import {toast} from "sonner";
+import {useFormatter, useTranslations} from "next-intl";
 
 import {Button} from "@/components/ui/button";
+import {ConfirmationModal} from "@/components/ui/confirmation-modal";
 import {createRsvpApiKeyAction, listRsvpApiKeysAction, revokeRsvpApiKeyAction,} from "@/actions/rsvp";
 
 interface RsvpApiKeyRow {
@@ -25,12 +27,16 @@ export function RsvpApiKeyManager({
                                       weddingId,
                                       weddingSlug,
                                   }: RsvpApiKeyManagerProps) {
+    const t = useTranslations("rsvpApiKeyManager");
+    const common = useTranslations("common");
+    const format = useFormatter();
     const [keys, setKeys] = useState<RsvpApiKeyRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
     const [label, setLabel] = useState("");
     const [revokingId, setRevokingId] = useState<string | null>(null);
     const [newKey, setNewKey] = useState<string | null>(null);
+    const [keyToRevoke, setKeyToRevoke] = useState<RsvpApiKeyRow | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -44,7 +50,7 @@ export function RsvpApiKeyManager({
                 }
 
                 if (result.error) {
-                    toast.error(result.error);
+                    toast.error(common("error"));
                 }
 
                 setKeys(result.keys);
@@ -60,13 +66,13 @@ export function RsvpApiKeyManager({
         return () => {
             cancelled = true;
         };
-    }, [weddingId]);
+    }, [weddingId, common]);
 
     const refreshKeys = async () => {
         const result = await listRsvpApiKeysAction(weddingId);
 
         if (result.error) {
-            toast.error(result.error);
+            toast.error(common("error"));
         }
 
         setKeys(result.keys);
@@ -82,7 +88,7 @@ export function RsvpApiKeyManager({
             );
 
             if (!result.success || !result.apiKey) {
-                toast.error(result.error ?? "Failed to create API key");
+                toast.error(t("createKeyFailed"));
                 return;
             }
 
@@ -91,7 +97,7 @@ export function RsvpApiKeyManager({
 
             await refreshKeys();
 
-            toast.success("RSVP API key created");
+            toast.success(t("keyCreated"));
         } finally {
             setCreating(false);
         }
@@ -104,7 +110,7 @@ export function RsvpApiKeyManager({
             const result = await revokeRsvpApiKeyAction(weddingId, id);
 
             if (!result.success) {
-                toast.error(result.error ?? "Failed to revoke API key");
+                toast.error(t("revokeFailed"));
                 return;
             }
 
@@ -114,7 +120,7 @@ export function RsvpApiKeyManager({
                 ),
             );
 
-            toast.success("API key revoked");
+            toast.success(t("keyRevoked"));
         } finally {
             setRevokingId(null);
         }
@@ -123,9 +129,9 @@ export function RsvpApiKeyManager({
     const copyToClipboard = async (value: string) => {
         try {
             await navigator.clipboard.writeText(value);
-            toast.success("Copied to clipboard");
+            toast.success(t("copySuccess"));
         } catch {
-            toast.error("Could not copy automatically -- copy it manually");
+            toast.error(t("copyFailed"));
         }
     };
 
@@ -140,11 +146,11 @@ export function RsvpApiKeyManager({
 
                 <div>
                     <h2 className="font-serif text-lg font-light text-foreground">
-                        RSVP API
+                        {t("title")}
                     </h2>
 
                     <p className="text-xs text-muted-foreground">
-                        Let an external site confirm or decline guests by name.
+                        {t("description")}
                     </p>
                 </div>
             </div>
@@ -154,30 +160,26 @@ export function RsvpApiKeyManager({
                     <code className="rounded bg-background/70 px-1 py-0.5">
                         POST /api/public/rsvp
                     </code>{" "}
-                    with the key sent as{" "}
+                    {t("endpoint.keySentAs")}{" "}
                     <code className="rounded bg-background/70 px-1 py-0.5">
                         Authorization: Bearer &lt;api key&gt;
                     </code>{" "}
-                    or{" "}
+                    {t("endpoint.or")}{" "}
                     <code className="rounded bg-background/70 px-1 py-0.5">
                         X-Api-Key: &lt;api key&gt;
-                    </code>{" "}
-                    (or{" "}
-                    <code className="rounded bg-background/70 px-1 py-0.5">
-                        ?api_key=&lt;api key&gt;
-                    </code>{" "}
-                    for tools that can&apos;t set custom headers), and body{" "}
-                    <code className="rounded bg-background/70 px-1 py-0.5">
-                        {`{"weddingSlug":"${weddingSlug ?? "your-slug"}","firstName":"...","lastName":"...","status":"confirmed"}`}
                     </code>
-                    . See the README for the full request/response reference.
+                    , {t("endpoint.andBody")}{" "}
+                    <code className="break-all rounded bg-background/70 px-1 py-0.5" translate="no">
+                        {`{"weddingSlug":"${weddingSlug ?? "your-slug"}","firstName":"…","lastName":"…","status":"confirmed"}`}
+                    </code>
+                    . {t("endpoint.readmeNote")}
                 </p>
             </div>
 
             {newKey && (
                 <div className="mt-4 rounded-xl border border-primary/30 bg-primary/5 p-4">
                     <p className="text-xs font-medium text-foreground">
-                        Copy this key now -- it will not be shown again.
+                        {t("copyNowWarning")}
                     </p>
 
                     <div className="mt-2 flex items-center gap-2">
@@ -190,7 +192,7 @@ export function RsvpApiKeyManager({
                             size="icon"
                             variant="outline"
                             onClick={() => void copyToClipboard(newKey)}
-                            aria-label="Copy API key"
+                            aria-label={t("copyKeyAriaLabel")}
                         >
                             <Copy className="h-3.5 w-3.5"/>
                         </Button>
@@ -203,7 +205,9 @@ export function RsvpApiKeyManager({
                     type="text"
                     value={label}
                     onChange={(event) => setLabel(event.target.value)}
-                    placeholder={'Label (optional, e.g. "Squarespace RSVP form")'}
+                    placeholder={t("labelPlaceholder")}
+                    aria-label={t("labelPlaceholder")}
+                    autoComplete="off"
                     maxLength={60}
                     className="input-wedding h-10 flex-1 rounded-xl bg-background text-sm"
                 />
@@ -218,18 +222,18 @@ export function RsvpApiKeyManager({
                     ) : (
                         <KeyRound className="h-3.5 w-3.5"/>
                     )}
-                    Create key
+                    {t("createKey")}
                 </Button>
             </div>
 
             <div className="mt-5 space-y-2">
                 {loading && (
-                    <p className="text-xs text-muted-foreground">Loading keys...</p>
+                    <p className="text-xs text-muted-foreground">{t("loadingKeys")}</p>
                 )}
 
                 {!loading && activeKeys.length === 0 && (
                     <p className="text-xs text-muted-foreground">
-                        No active API keys yet.
+                        {t("noActiveKeys")}
                     </p>
                 )}
 
@@ -240,14 +244,15 @@ export function RsvpApiKeyManager({
                     >
                         <div className="min-w-0">
                             <p className="truncate text-sm text-foreground">
-                                {key.label || "Untitled key"}
+                                {key.label || t("untitledKey")}
                             </p>
 
                             <p className="truncate text-[11px] text-muted-foreground">
                                 {key.keyPrefix}••••••••••••{" "}
+                                {"· "}
                                 {key.lastUsedAt
-                                    ? `· last used ${new Date(key.lastUsedAt).toLocaleDateString()}`
-                                    : "· never used"}
+                                    ? t("lastUsed", {date: format.dateTime(new Date(key.lastUsedAt), {dateStyle: "medium"})})
+                                    : t("neverUsed")}
                             </p>
                         </div>
 
@@ -256,8 +261,8 @@ export function RsvpApiKeyManager({
                             size="icon"
                             variant="ghost"
                             disabled={revokingId === key.id}
-                            onClick={() => void handleRevoke(key.id)}
-                            aria-label="Revoke API key"
+                            onClick={() => setKeyToRevoke(key)}
+                            aria-label={t("revokeKeyAriaLabel")}
                         >
                             {revokingId === key.id ? (
                                 <Loader2 className="h-3.5 w-3.5 animate-spin"/>
@@ -268,6 +273,22 @@ export function RsvpApiKeyManager({
                     </div>
                 ))}
             </div>
+
+            <ConfirmationModal
+                open={keyToRevoke !== null}
+                onOpenChange={(open) => {
+                    if (!open) setKeyToRevoke(null);
+                }}
+                title={t("revokeConfirmTitle")}
+                description={t("revokeConfirmDescription", {label: keyToRevoke?.label || t("untitledKey")})}
+                cancelLabel={common("cancel")}
+                confirmLabel={t("revokeConfirm")}
+                variant="destructive"
+                onConfirm={async () => {
+                    if (keyToRevoke) await handleRevoke(keyToRevoke.id);
+                    setKeyToRevoke(null);
+                }}
+            />
         </section>
     );
 }

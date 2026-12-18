@@ -2,7 +2,9 @@
 
 import {type KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore} from "react";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
+import type { ComponentProps } from "react";
+import { MotionProvider } from "@/components/motion-provider";
 import { Armchair, MapPin, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { createPortal } from "react-dom";
@@ -19,7 +21,7 @@ interface GuestResultModalProps {
 
 const emptySubscribe = () => () => {};
 
-export function GuestResultModal({
+function GuestResultModalContent({
                                      guest,
                                      onClose,
                                      tables,
@@ -151,7 +153,7 @@ export function GuestResultModal({
     return createPortal(
         <AnimatePresence>
             {guest && (
-                <motion.div
+                <m.div
                     initial={{
                         opacity: 0,
                     }}
@@ -167,7 +169,7 @@ export function GuestResultModal({
                     onClick={onClose}
                     className="fixed inset-0 z-[99999] bg-black/55 backdrop-blur-md sm:flex sm:items-center sm:justify-center sm:p-6"
                 >
-                    <motion.div
+                    <m.div
                         initial={
                             prefersReducedMotion
                                 ? false
@@ -388,8 +390,8 @@ export function GuestResultModal({
                                 </div>
                             </section>
                         )}
-                    </motion.div>
-                </motion.div>
+                    </m.div>
+                </m.div>
             )}
         </AnimatePresence>,
         document.body,
@@ -429,5 +431,17 @@ function AssignmentRow({
                 </p>
             </div>
         </div>
+    );
+}
+
+/*
+ * Loads framer-motion's DOM animation features only on pages that animate,
+ * instead of in the root layout for every page.
+ */
+export function GuestResultModal(props: ComponentProps<typeof GuestResultModalContent>) {
+    return (
+        <MotionProvider>
+            <GuestResultModalContent {...props} />
+        </MotionProvider>
     );
 }

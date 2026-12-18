@@ -1,10 +1,12 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { readSecret } from "@/lib/secrets";
+
 export const uploadCookie = "wedora_upload";
 export const uploadSessionSeconds = 7 * 24 * 60 * 60;
 
 function secret() {
-    const value = process.env.UPLOAD_RATE_LIMIT_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const value = readSecret("UPLOAD_RATE_LIMIT_SECRET") ?? readSecret("SUPABASE_SERVICE_ROLE_KEY");
     if (!value) throw new Error("Upload authentication is unavailable");
     return value;
 }

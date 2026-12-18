@@ -2,7 +2,9 @@
 
 import {useCallback, useEffect, useMemo, useRef, useState,} from 'react'
 
-import {motion, useReducedMotion,} from 'framer-motion'
+import { m, useReducedMotion } from 'framer-motion'
+import type { ComponentProps } from "react";
+import { MotionProvider } from "@/components/motion-provider";
 
 import {StaticTable} from '@/components/static-table'
 import {StaticVenueElement} from '@/components/static-venue-element'
@@ -16,7 +18,7 @@ interface VenueMapProps {
     maxHeight?: number
 }
 
-export function VenueMap({
+function VenueMapContent({
                              tables,
                              venueElements,
                              highlightedTableId,
@@ -589,7 +591,7 @@ export function VenueMap({
                             {/*
                              * Animated route
                              */}
-                            <motion.line
+                            <m.line
                                 x1={
                                     pathLine.startX
                                 }
@@ -638,7 +640,7 @@ export function VenueMap({
                             {/*
                              * Entrance marker
                              */}
-                            <motion.circle
+                            <m.circle
                                 cx={
                                     pathLine.startX
                                 }
@@ -670,7 +672,7 @@ export function VenueMap({
                             {/*
                              * Target marker
                              */}
-                            <motion.circle
+                            <m.circle
                                 cx={
                                     pathLine.endX
                                 }
@@ -762,4 +764,16 @@ export function VenueMap({
             </div>
         </div>
     )
+}
+
+/*
+ * Loads framer-motion's DOM animation features only on pages that animate,
+ * instead of in the root layout for every page.
+ */
+export function VenueMap(props: ComponentProps<typeof VenueMapContent>) {
+    return (
+        <MotionProvider>
+            <VenueMapContent {...props} />
+        </MotionProvider>
+    );
 }

@@ -77,6 +77,8 @@ export function GallerySlideshow({
     const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
     const containerRef = useRef<HTMLDivElement>(null);
+    const viewerRef = useRef<HTMLElement>(null);
+    const returnFocusRef = useRef<HTMLElement | null>(null);
 
     const goTo = useCallback(
         (index: number) => {
@@ -146,6 +148,24 @@ export function GallerySlideshow({
                 setMode("grid");
                 setIsPlaying(false);
             }
+
+            // Keep keyboard focus inside the full-screen viewer while it is open.
+            if (event.key === "Tab" && viewerRef.current) {
+                const focusable = Array.from(viewerRef.current.querySelectorAll<HTMLElement>(
+                    'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+                ));
+                if (focusable.length === 0) return;
+                const first = focusable[0];
+                const last = focusable[focusable.length - 1];
+                const active = document.activeElement;
+                if (event.shiftKey && (active === first || !viewerRef.current.contains(active))) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && (active === last || !viewerRef.current.contains(active))) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
         };
 
         window.addEventListener("keydown", handler);
@@ -154,6 +174,22 @@ export function GallerySlideshow({
             window.removeEventListener("keydown", handler);
         };
     }, [mode, goPrev, goNext]);
+
+    /*
+     * Focus: move into the viewer when it opens, lock page scrolling
+     * behind it, and hand focus back to the photo that opened it.
+     */
+    useEffect(() => {
+        if (mode !== "slideshow") return;
+        returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        viewerRef.current?.focus();
+        const previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+        return () => {
+            document.body.style.overflow = previousOverflow;
+            returnFocusRef.current?.focus();
+        };
+    }, [mode]);
 
     /*
      * Fullscreen
@@ -263,7 +299,7 @@ export function GallerySlideshow({
                                     onClick={() => setMode("grid")}
                                     aria-pressed={mode === "grid"}
                                     className={cn(
-                                        "inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-medium transition-all duration-200",
+                                        "inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-medium transition duration-200",
                                         mode === "grid"
                                             ? "bg-[hsl(var(--foreground))] text-background shadow-sm"
                                             : "text-muted-foreground hover:text-foreground",
@@ -279,7 +315,7 @@ export function GallerySlideshow({
                                     onClick={() => openSlideshow(currentIndex)}
                                     aria-pressed={mode === "slideshow"}
                                     className={cn(
-                                        "inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-medium transition-all duration-200",
+                                        "inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-medium transition duration-200",
                                         mode === "slideshow"
                                             ? "bg-[hsl(var(--foreground))] text-background shadow-sm"
                                             : "text-muted-foreground hover:text-foreground",
@@ -376,7 +412,14 @@ export function GallerySlideshow({
 
             {/* FULLSCREEN SLIDESHOW */}
             {mode === "slideshow" && currentPhoto && (
-                <section className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-[#090909] text-white">
+                <section
+                    ref={viewerRef}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label={t("slideshow")}
+                    tabIndex={-1}
+                    className="fixed inset-0 z-50 flex flex-col overflow-hidden overscroll-contain bg-[#090909] text-white outline-none"
+                >
                     {/* Background image */}
                     <div aria-hidden className="pointer-events-none absolute inset-0">
                         <div className="absolute inset-0 bg-[#090909]" />
@@ -587,7 +630,7 @@ function GalleryImage({
             disabled={unavailable}
             aria-label={unavailable ? unavailableLabel : openLabel}
             className={cn(
-                "group relative overflow-hidden rounded-[1.35rem] bg-muted focus:outline-none focus:ring-2 focus:ring-[hsl(var(--primary))]/40 focus:ring-offset-2 focus:ring-offset-background sm:rounded-[1.6rem]",
+                "group relative overflow-hidden rounded-[1.35rem] bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:rounded-[1.6rem]",
                 aspectRatio,
                 unavailable && "cursor-default",
             )}
@@ -620,7 +663,7 @@ function GalleryImage({
                     <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
 
                     {photo.guest_name && (
-                        <div className="absolute inset-x-0 bottom-0 translate-y-2 px-4 pb-4 opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+                        <div className="absolute inset-x-0 bottom-0 translate-y-2 px-4 pb-4 opacity-0 transition duration-300 group-hover:translate-y-0 group-hover:opacity-100">
                             <p className="truncate text-left text-xs font-medium text-white">
                                 {photo.guest_name}
                             </p>

@@ -263,6 +263,9 @@ const weddingFields = z
         // single source of truth for what each one unlocks.
         plan: z.enum(PLAN_IDS).default("basic"),
         addons: z.array(z.enum(ADDON_IDS)).default([]),
+
+        // Language of the RSVP and photo emails sent to the couple.
+        notification_locale: z.enum(locales).default("en"),
     });
 
 export const updateWeddingSchema = weddingFields.omit({ slug: true }).partial();
@@ -311,6 +314,7 @@ export const editWeddingSchema = z
 
         plan: z.enum(PLAN_IDS),
         addons: z.array(z.enum(ADDON_IDS)).default([]),
+        notification_locale: z.enum(locales).default("en"),
     })
     .refine((data) => data.enable_find_seat || data.enable_photo_upload, {
         message: "validation.atLeastOneFunction",

@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { readSecret } from "@/lib/secrets";
+
 /*
  * Login attempts are windowed per bucket: this many failures inside this
  * many seconds trips the lock. 5 attempts / 15 minutes is a common,
@@ -18,11 +20,20 @@ export const LOGIN_EMAIL_RATE_LIMIT_MAX = 5;
  */
 export const LOGIN_IP_RATE_LIMIT_MAX = 20;
 
+/*
+ * Used only when no trusted client address is available (self-hosted
+ * without TRUSTED_CLIENT_IP_HEADER): a per-account budget still stops
+ * password guessing. It is looser than the per-source-and-account bucket
+ * because everyone shares it, so a stranger can at worst delay the real
+ * owner's login for one window.
+ */
+export const LOGIN_ACCOUNT_RATE_LIMIT_MAX = 10;
+
 export type LoginRole = "admin" | "couple";
 
 export function getLoginRateLimitSecret(): string {
     const secret =
-        process.env.LOGIN_RATE_LIMIT_SECRET ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+        readSecret("LOGIN_RATE_LIMIT_SECRET") ?? readSecret("SUPABASE_SERVICE_ROLE_KEY");
 
     if (!secret) {
         throw new Error("Missing LOGIN_RATE_LIMIT_SECRET");

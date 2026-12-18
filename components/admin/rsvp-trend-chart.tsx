@@ -1,7 +1,7 @@
 "use client";
 
 import { TrendingUp } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
     Area,
     AreaChart,
@@ -29,17 +29,15 @@ interface RsvpTrendChartProps {
  * Renders a `YYYY-MM-DD` bucket date as a short, locale-formatted
  * label ("Sep 12") for the chart axis and tooltip.
  */
-function formatAxisDate(value: string) {
+function formatAxisDate(value: string, format: ReturnType<typeof useFormatter>) {
     const date = new Date(`${value}T00:00:00Z`);
 
     if (Number.isNaN(date.getTime())) {
         return value;
     }
 
-    return date.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-    });
+    // Buckets are UTC calendar days; format them in UTC so no viewer sees the previous day.
+    return format.dateTime(date, { month: "short", day: "numeric", timeZone: "UTC" });
 }
 
 /*
@@ -52,6 +50,7 @@ function formatAxisDate(value: string) {
  */
 export function RsvpTrendChart({ data, stats }: RsvpTrendChartProps) {
     const t = useTranslations("rsvpTrend");
+    const format = useFormatter();
 
     const hasData = data.length > 0;
 
@@ -146,7 +145,7 @@ export function RsvpTrendChart({ data, stats }: RsvpTrendChartProps) {
 
                             <XAxis
                                 dataKey="date"
-                                tickFormatter={formatAxisDate}
+                                tickFormatter={(value) => formatAxisDate(String(value), format)}
                                 tick={{
                                     fontSize: 10,
                                     fill: "hsl(var(--muted-foreground))",
@@ -167,7 +166,7 @@ export function RsvpTrendChart({ data, stats }: RsvpTrendChartProps) {
                             />
 
                             <Tooltip
-                                labelFormatter={(value) => formatAxisDate(String(value))}
+                                labelFormatter={(value) => formatAxisDate(String(value), format)}
                                 contentStyle={{
                                     borderRadius: 12,
                                     border: "1px solid hsl(var(--border))",

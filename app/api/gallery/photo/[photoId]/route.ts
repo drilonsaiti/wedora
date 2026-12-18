@@ -1,9 +1,11 @@
 import { z } from "zod";
-import { resolveGalleryAccess } from "@/lib/gallery-access";
+import { GALLERY_MEDIA_MAX_AGE_SECONDS, resolveGalleryAccess } from "@/lib/gallery-access";
 import { hasCanonicalPhotoPaths } from "@/lib/photo-paths";
 
 const inputs = z.object({ photoId: z.string().uuid(), size: z.enum(["thumb", "original"]) });
 const mediaHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
+// Only the viewer's own browser may keep a copy (never a shared CDN cache), and only briefly.
+const cachedMediaHeaders = { ...mediaHeaders, "Cache-Control": `private, max-age=${GALLERY_MEDIA_MAX_AGE_SECONDS}` };
 
 export async function GET(request: Request, { params }: { params: Promise<{ photoId: string }> }) {
     const search = new URL(request.url).searchParams;
@@ -26,6 +28,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ phot
         .download(thumb ? photo.thumbnail_path : photo.original_path);
     if (!bytes) return missing();
     return new Response(bytes.stream(), {
-        headers: { ...mediaHeaders, "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff" },
+        headers: { ...cachedMediaHeaders, "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff" },
     });
 }

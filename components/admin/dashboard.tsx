@@ -51,7 +51,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Link, useRouter } from "@/lib/navigation";
 import { cn, formatDate } from "@/lib/utils";
-import type { Photo } from "@/types/database";
+import type { ListedPhoto as Photo } from "@/types/database";
 import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
 import { getWeddingEntitlements } from "@/lib/plans";
@@ -326,12 +326,22 @@ export function AdminDashboard({
     /*
      * Signed URLs
      */
+    /*
+     * Read through a ref so the callback below stays stable: otherwise
+     * every arriving URL recreated it and re-armed each card's observer.
+     */
+    const signedUrlsRef = useRef(signedUrls);
+
+    useEffect(() => {
+        signedUrlsRef.current = signedUrls;
+    }, [signedUrls]);
+
     const getSignedUrls = useCallback(
         async (photo: Photo) => {
             /*
              * Already loaded.
              */
-            const existing = signedUrls[photo.id];
+            const existing = signedUrlsRef.current[photo.id];
 
             if (existing) {
                 return existing;
@@ -372,7 +382,7 @@ export function AdminDashboard({
                 }));
             }
         },
-        [signedUrls],
+        [],
     );
 
     /*
@@ -935,11 +945,13 @@ export function AdminDashboard({
                             }
                             : undefined;
 
+            const last = photos.at(-1);
+
             const result = await getPhotosAction(
                 weddingId,
                 filters,
                 PAGE_SIZE,
-                photos.length,
+                last ? { createdAt: last.created_at, id: last.id } : undefined,
             );
 
             if (result.photos) {
@@ -1233,7 +1245,7 @@ export function AdminDashboard({
                         }
                         : undefined;
 
-        void getPhotosAction(weddingId, filters, PAGE_SIZE, 0)
+        void getPhotosAction(weddingId, filters, PAGE_SIZE)
             .then((result) => {
                 /*
                  * A newer tab click already landed --
@@ -1475,7 +1487,7 @@ export function AdminDashboard({
                                 type="button"
                                 onClick={() => handleFilterChange(key)}
                                 className={cn(
-                                    "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-[11px] font-medium transition-all",
+                                    "flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-[11px] font-medium transition",
                                     active
                                         ? "border-foreground bg-foreground text-background shadow-sm"
                                         : "border-border/70 bg-card text-muted-foreground hover:border-foreground/15 hover:text-foreground",
@@ -1528,7 +1540,7 @@ export function AdminDashboard({
                             <PhotoCard
                                 key={photo.id}
                                 photo={photo}
-                                thumbnailUrl={signedUrls[photo.id]?.thumb}
+                                thumbnailUrl={signedUrls[photo.id]?.thumb ?? photo.thumbUrl ?? undefined}
                                 isLoadingUrl={loadingUrls[photo.id]}
                                 isActionLoading={actionLoading[photo.id]}
                                 onOpen={() => void openModal(photo)}
@@ -1893,7 +1905,7 @@ function PhotoCard({
             </div>
 
             {/* Quick actions */}
-            <div className="absolute right-3 top-3 flex gap-1.5 opacity-100 transition-all duration-200 sm:-translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+            <div className="absolute right-3 top-3 flex gap-1.5 opacity-100 transition duration-200 sm:-translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
                 <QuickActionBtn
                     onClick={(event) => {
                         event.stopPropagation();
@@ -1942,7 +1954,7 @@ function PhotoCard({
 
             {/* Guest name */}
             {photo.guest_name && (
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-4 opacity-100 transition-all duration-300 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-4 opacity-100 transition duration-300 sm:translate-y-2 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
                     <p className="truncate text-left text-xs font-medium text-white drop-shadow">
                         {photo.guest_name}
                     </p>
@@ -2652,7 +2664,7 @@ function ShareGalleryModal({
                                                 type="button"
                                                 onClick={() => setPhotoFilter("all")}
                                                 className={cn(
-                                                    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium transition-all",
+                                                    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium transition",
                                                     photoFilter === "all"
                                                         ? "border-foreground bg-foreground text-background"
                                                         : "border-border/70 bg-background text-muted-foreground hover:text-foreground",
@@ -2667,7 +2679,7 @@ function ShareGalleryModal({
                                                 type="button"
                                                 onClick={() => setPhotoFilter("favourites")}
                                                 className={cn(
-                                                    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium transition-all",
+                                                    "flex items-center justify-center gap-2 rounded-xl border px-4 py-3 text-xs font-medium transition",
                                                     photoFilter === "favourites"
                                                         ? "border-foreground bg-foreground text-background"
                                                         : "border-border/70 bg-background text-muted-foreground hover:text-foreground",

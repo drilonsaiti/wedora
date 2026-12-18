@@ -1,21 +1,21 @@
 import {ReactNode} from 'react'
-import {notFound, redirect} from 'next/navigation'
+import {notFound} from 'next/navigation'
+import {redirect} from '@/lib/navigation'
 import {createClient} from '@/lib/supabase/server'
 
 type Props = {
     children: ReactNode
-    params: Promise<{ weddingId: string }>
+    params: Promise<{ locale: string; weddingId: string }>
 }
 
 export default async function WeddingAdminLayout({children, params}: Props) {
-    const {weddingId} = await params
+    const {locale, weddingId} = await params
 
     const supabase = await createClient()
 
     const {data: {user}} = await supabase.auth.getUser()
     if (!user) {
-        console.log('no user')
-        redirect('/admin/login')
+        return redirect({href: '/admin/login', locale})
     }
 
     const {data: admin} = await supabase
@@ -24,7 +24,7 @@ export default async function WeddingAdminLayout({children, params}: Props) {
         .eq('id', user.id)
         .single()
 
-    if (!admin) redirect('/')
+    if (!admin) return redirect({href: '/admin/unauthorized', locale})
 
     const {data: wedding, error} = await supabase
         .from('weddings')
@@ -32,8 +32,8 @@ export default async function WeddingAdminLayout({children, params}: Props) {
         .eq('id', weddingId)
         .single()
 
-    if (error) {
-        console.error('WEDDING FETCH ERROR:', error.message, error.code, error.details)
+    if (error && error.code !== 'PGRST116') {
+        console.error('Wedding lookup failed:', error.code)
     }
     if (error || !wedding) notFound()
 

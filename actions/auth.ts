@@ -7,6 +7,7 @@ import { hasCoupleAccess } from "@/lib/couple-access";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
 import {
+    LOGIN_ACCOUNT_RATE_LIMIT_MAX,
     LOGIN_EMAIL_RATE_LIMIT_MAX,
     LOGIN_IP_RATE_LIMIT_MAX,
     LOGIN_RATE_LIMIT_WINDOW_SECONDS,
@@ -26,9 +27,15 @@ const credentialsSchema = z.object({
 
 async function checkLoginRateLimit(role: LoginRole, email: string) {
     const ip = getTrustedClientIp(await headers());
-    if (!ip) return 0; // Supabase Auth continues to enforce its own provider limits.
-
     const service = createServiceClient();
+    if (!ip) {
+        // No trusted source address (self-hosted without TRUSTED_CLIENT_IP_HEADER):
+        // still cap guesses per account instead of relying on Supabase Auth alone.
+        return consumeRequestBudget(
+            service, `login:${role}:account:${email}`, LOGIN_ACCOUNT_RATE_LIMIT_MAX, LOGIN_RATE_LIMIT_WINDOW_SECONDS,
+        );
+    }
+
     const ipRetry = await consumeRequestBudget(
         service, `login:${role}:source:${ip}`, LOGIN_IP_RATE_LIMIT_MAX, LOGIN_RATE_LIMIT_WINDOW_SECONDS,
     );

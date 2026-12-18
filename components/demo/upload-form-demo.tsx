@@ -8,8 +8,7 @@ import {ArrowLeftRight, Camera, Check, ImageIcon, Loader2, Upload, X,} from 'luc
 import {useTranslations} from 'next-intl'
 import {useForm} from 'react-hook-form'
 import {zodResolver} from '@hookform/resolvers/zod'
-import imageCompression from 'browser-image-compression'
-import loadImage from 'blueimp-load-image'
+import { loadImageTools, preloadImageTools } from "@/lib/image-tools";
 
 import {fileSchema, uploadFormSchema, type UploadFormValues,} from '@/schemas'
 import {cn, formatBytes} from '@/lib/utils'
@@ -100,6 +99,9 @@ export function UploadFormDemo() {
         },
     })
 
+    // Fetch the photo libraries in the background once the page is idle.
+    useEffect(() => preloadImageTools(), []);
+
     /*
      * Revoke the preview URL when
      * the component unmounts.
@@ -144,6 +146,7 @@ export function UploadFormDemo() {
             }
 
             try {
+                const { loadImage, imageCompression } = await loadImageTools();
                 const orientedBlob =
                     await new Promise<Blob>(
                         (
@@ -456,7 +459,7 @@ export function UploadFormDemo() {
                                 onClick={() =>
                                     cameraRef.current?.click()
                                 }
-                                className="group flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/25 hover:shadow-sm"
+                                className="group flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 transition duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/25 hover:shadow-sm"
                             >
                                 <div
                                     className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--accent))] transition-transform duration-200 group-hover:scale-105">
@@ -480,7 +483,7 @@ export function UploadFormDemo() {
                                 onClick={() =>
                                     galleryRef.current?.click()
                                 }
-                                className="group flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/25 hover:shadow-sm"
+                                className="group flex min-h-[112px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 transition duration-200 hover:-translate-y-0.5 hover:border-[hsl(var(--primary))]/25 hover:shadow-sm"
                             >
                                 <div
                                     className="flex h-9 w-9 items-center justify-center rounded-xl bg-[hsl(var(--accent))] transition-transform duration-200 group-hover:scale-105">
@@ -517,7 +520,7 @@ export function UploadFormDemo() {
                             alt={t(
                                 'preview'
                             )}
-                            className="h-full w-full object-contain transition-all duration-300"
+                            className="h-full w-full object-contain transition duration-300"
                             style={{
                                 filter:
                                 selectedFilter,
@@ -603,7 +606,7 @@ export function UploadFormDemo() {
                                             )
                                         }
                                         className={cn(
-                                            'shrink-0 rounded-full border px-4 py-2 text-[11px] font-medium transition-all disabled:pointer-events-none disabled:opacity-50',
+                                            'shrink-0 rounded-full border px-4 py-2 text-[11px] font-medium transition disabled:pointer-events-none disabled:opacity-50',
                                             selectedFilter ===
                                             filter.css
                                                 ? 'border-foreground bg-foreground text-background shadow-sm'

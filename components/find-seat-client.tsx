@@ -3,7 +3,9 @@
 import {useRef, useState,} from 'react'
 
 import {Armchair, ArrowRight, Heart, MapPin, Search, X,} from 'lucide-react'
-import {motion, useReducedMotion,} from 'framer-motion'
+import { m, useReducedMotion } from 'framer-motion'
+import type { ComponentProps } from "react";
+import { MotionProvider } from "@/components/motion-provider";
 import {useTranslations} from 'next-intl'
 
 import {GuestAvatar} from '@/components/guest-avatar'
@@ -20,7 +22,7 @@ interface FindSeatClientProps {
     brideName: string
 }
 
-export function FindSeatClient({
+function FindSeatClientContent({
                                    weddingId,
                                    guests,
                                    tables = [],
@@ -55,7 +57,7 @@ export function FindSeatClient({
             null
         )
 
-    const { normalizedQuery, hasSearch, searching, results, layout } = usePublicSeatSearch(weddingId, query, guests)
+    const { normalizedQuery, hasSearch, searching, results, layout, unavailable } = usePublicSeatSearch(weddingId, query, guests)
 
     const clearSearch =
         () => {
@@ -297,7 +299,7 @@ export function FindSeatClient({
                                         : null
 
                                 return (
-                                    <motion.button
+                                    <m.button
                                         type="button"
                                         key={
                                             guest.id
@@ -410,19 +412,37 @@ export function FindSeatClient({
                                                 }
                                             />
                                         </div>
-                                    </motion.button>
+                                    </m.button>
                                 )
                             }
                         )}
                     </div>
 
                     {/* =================================
+                        SEARCH UNAVAILABLE (busy or offline)
+                    ================================= */}
+                    {hasSearch && !searching && unavailable && (
+                        <div
+                            role="status"
+                            aria-live="polite"
+                            className="rounded-[1.5rem] border border-border/60 bg-card/65 px-6 py-10 text-center"
+                        >
+                            <p className="text-sm font-medium text-foreground">
+                                {t(unavailable.reason === 'rate_limited' ? 'searchBusyTitle' : 'searchFailedTitle')}
+                            </p>
+                            <p className="mx-auto mt-2 max-w-xs text-xs leading-5 text-muted-foreground">
+                                {t(unavailable.reason === 'rate_limited' ? 'searchBusy' : 'searchFailed')}
+                            </p>
+                        </div>
+                    )}
+
+                    {/* =================================
                         NO RESULTS
                     ================================= */}
-                    {hasSearch && !searching &&
+                    {hasSearch && !searching && !unavailable &&
                         results.length ===
                         0 && (
-                            <motion.div
+                            <m.div
                                 initial={
                                     prefersReducedMotion
                                         ? false
@@ -473,7 +493,7 @@ export function FindSeatClient({
                                         }
                                     )}
                                 </p>
-                            </motion.div>
+                            </m.div>
                         )}
 
                     {/* =================================
@@ -517,4 +537,16 @@ export function FindSeatClient({
             />
         </div>
     )
+}
+
+/*
+ * Loads framer-motion's DOM animation features only on pages that animate,
+ * instead of in the root layout for every page.
+ */
+export function FindSeatClient(props: ComponentProps<typeof FindSeatClientContent>) {
+    return (
+        <MotionProvider>
+            <FindSeatClientContent {...props} />
+        </MotionProvider>
+    );
 }

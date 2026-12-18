@@ -91,7 +91,7 @@ export default async function AdminWeddingPhotosPage({
                     }
                     : undefined;
 
-    const photoResult = await getPhotosAction(wedding.id, filters, 50, 0);
+    const photoResult = await getPhotosAction(wedding.id, filters, 50);
 
     const weddingName =
         [wedding.groom_name, wedding.bride_name].filter(Boolean).join(" & ") ||

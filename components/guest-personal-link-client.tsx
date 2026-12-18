@@ -3,7 +3,7 @@
 import { type FormEvent, useState, useTransition } from "react";
 
 import { Armchair, Check, Heart, Loader2, MapPin } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useTranslations, useFormatter } from "next-intl";
 import { toast } from "sonner";
 
 import { submitGuestRsvpByTokenAction } from "@/actions/rsvp";
@@ -39,6 +39,7 @@ export function GuestPersonalLinkClient({
                                             brideName,
                                         }: GuestPersonalLinkClientProps) {
     const t = useTranslations("guestLink");
+    const format = useFormatter();
 
     const [isPending, startTransition] = useTransition();
 
@@ -232,7 +233,7 @@ export function GuestPersonalLinkClient({
                                 value={partySize}
                                 onChange={(event) => setPartySize(event.target.value)}
                                 placeholder={t("partySizePlaceholder")}
-                                className="w-full rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-[hsl(var(--primary))]"
+                                className="w-full rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-[hsl(var(--primary))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]/20"
                             />
                         </div>
                     )}
@@ -252,7 +253,7 @@ export function GuestPersonalLinkClient({
                             maxLength={500}
                             rows={3}
                             placeholder={t("notePlaceholder")}
-                            className="w-full resize-none rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-[hsl(var(--primary))]"
+                            className="w-full resize-none rounded-xl border border-border/70 bg-background px-3.5 py-2.5 text-sm text-foreground outline-none focus:border-[hsl(var(--primary))] focus-visible:ring-2 focus-visible:ring-[hsl(var(--primary))]/20"
                         />
                     </div>
 
@@ -273,7 +274,7 @@ export function GuestPersonalLinkClient({
                     {respondedAt && (
                         <p className="text-center text-xs text-muted-foreground">
                             {t("lastResponded", {
-                                date: new Date(respondedAt).toLocaleDateString(),
+                                date: format.dateTime(new Date(respondedAt), { dateStyle: "medium" }),
                             })}
                         </p>
                     )}

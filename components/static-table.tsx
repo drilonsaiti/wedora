@@ -1,6 +1,6 @@
 'use client'
 
-import {motion, useReducedMotion,} from 'framer-motion'
+import { m, useReducedMotion } from 'framer-motion'
 import {useTranslations} from 'next-intl'
 
 import {cn} from '@/lib/utils'
@@ -60,7 +60,7 @@ export function StaticTable({
             )
 
     return (
-        <motion.div
+        <m.div
             role="img"
             aria-label={
                 accessibilityLabel
@@ -181,7 +181,7 @@ export function StaticTable({
                         highlightedSeatId
 
                     return (
-                        <motion.div
+                        <m.div
                             key={
                                 seat.id
                             }
@@ -226,7 +226,7 @@ export function StaticTable({
                         >
                             <div
                                 className={cn(
-                                    'flex h-8 w-8 items-center justify-center rounded-full border text-[9px] font-medium tabular-nums shadow-sm transition-all',
+                                    'flex h-8 w-8 items-center justify-center rounded-full border text-[9px] font-medium tabular-nums shadow-sm transition',
 
                                     isSeatHighlighted
                                         ? 'border-[hsl(var(--primary))] bg-[hsl(var(--primary))] text-white ring-4 ring-[hsl(var(--primary))]/15'
@@ -236,10 +236,10 @@ export function StaticTable({
                                 {seat.seat_index +
                                     1}
                             </div>
-                        </motion.div>
+                        </m.div>
                     )
                 }
             )}
-        </motion.div>
+        </m.div>
     )
 }

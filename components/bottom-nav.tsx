@@ -106,7 +106,7 @@ export function BottomNav({
                                 <span
                                     aria-hidden
                                     className={cn(
-                                        "absolute -top-2 h-0.5 w-5 rounded-full bg-[hsl(var(--primary))] transition-all sm:-top-2.5",
+                                        "absolute -top-2 h-0.5 w-5 rounded-full bg-[hsl(var(--primary))] transition sm:-top-2.5",
 
                                         isActive ? "opacity-100" : "opacity-0",
                                     )}

@@ -632,7 +632,7 @@ function WeddingListRow({
                     title={t(
                         'openWedding'
                     )}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all hover:bg-foreground hover:text-background"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition hover:bg-foreground hover:text-background"
                 >
                     <ArrowRight className="h-3.5 w-3.5"/>
                 </Link>

@@ -343,7 +343,7 @@ export function DraggableVenueElement({
                         'absolute -right-2 -top-2 z-20',
                         'flex h-6 w-6 items-center justify-center rounded-full',
                         'border border-destructive/15 bg-card text-destructive shadow-md',
-                        'opacity-0 scale-90 transition-all duration-150',
+                        'opacity-0 scale-90 transition duration-150',
                         'group-hover:scale-100 group-hover:opacity-100',
                         'focus:scale-100 focus:opacity-100',
                         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/20',

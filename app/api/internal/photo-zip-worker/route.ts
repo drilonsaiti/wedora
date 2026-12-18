@@ -11,6 +11,7 @@ import { getWeddingEntitlements } from "@/lib/plans";
 import { hasCronSecret } from "@/lib/cron-auth";
 import { exportPhotoQuery, photoArchive } from "@/lib/photo-zip";
 import { drainRsvpNotifications } from "@/lib/rsvp-notifications";
+import { drainPhotoUploadNotifications } from "@/lib/photo-notifications";
 import { drainRemovedCoupleAccounts } from "@/lib/account-deletions";
 import { drainAbandonedUploads, drainStorageDeletions } from "@/lib/storage-deletions";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -111,13 +112,13 @@ async function processJob(service: Service, job: PhotoZipExportRow) {
 }
 
 async function handle(request: Request) {
-    if (!hasCronSecret(request, process.env.ZIP_WORKER_SECRET, process.env.CRON_SECRET)) {
+    if (!hasCronSecret(request, "ZIP_WORKER_SECRET", "CRON_SECRET")) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
     const service = createServiceClient();
     try {
         const tasks = await Promise.allSettled([collectExpiredJobs(service), drainStorageDeletions(service), drainRsvpNotifications(service),
-            drainRemovedCoupleAccounts(service), drainAbandonedUploads(service), expireDueWeddingAlbums(service, Date.now() + 4000)]);
+            drainPhotoUploadNotifications(service), drainRemovedCoupleAccounts(service), drainAbandonedUploads(service), expireDueWeddingAlbums(service, Date.now() + 4000)]);
         if (tasks.some(({ status }) => status === "rejected")) console.error("One or more maintenance batches need retry");
 
         const { data, error } = await service.rpc("claim_photo_zip_export");

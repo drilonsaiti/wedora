@@ -24,8 +24,7 @@ import {
 import {useTranslations} from "next-intl";
 import {useForm} from "react-hook-form";
 import {zodResolver} from "@hookform/resolvers/zod";
-import imageCompression from "browser-image-compression";
-import loadImage from "blueimp-load-image";
+import { loadImageTools, preloadImageTools } from "@/lib/image-tools";
 
 import {uploadPhotoAction, type UploadPhotoErrorCode} from "@/actions/upload";
 import {fileSchema, uploadFormSchema, type UploadFormValues} from "@/schemas";
@@ -413,6 +412,9 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
         },
     });
 
+    // Fetch the photo libraries in the background once the page is idle.
+    useEffect(() => preloadImageTools(), []);
+
     /*
      * Revoke browser preview URL whenever
      * it is replaced or component unmounts.
@@ -494,6 +496,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
             }
 
             try {
+                const { loadImage, imageCompression } = await loadImageTools();
                 const orientedBlob = await new Promise<Blob>((resolve, reject) => {
                     loadImage(
                         file,
@@ -619,6 +622,8 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
              * Safety compression.
              */
             if (finalFile.size > 3 * 1024 * 1024) {
+                const { imageCompression } = await loadImageTools();
+
                 finalFile = await imageCompression(finalFile, {
                     maxSizeMB: 3,
 
@@ -742,7 +747,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
                                 type="button"
                                 disabled={isLoading}
                                 onClick={() => cameraRef.current?.click()}
-                                className="group flex min-h-[108px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 py-4 text-center transition-all hover:-translate-y-0.5 hover:border-foreground/15 hover:bg-secondary/30 hover:shadow-sm disabled:pointer-events-none disabled:opacity-50"
+                                className="group flex min-h-[108px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 py-4 text-center transition hover:-translate-y-0.5 hover:border-foreground/15 hover:bg-secondary/30 hover:shadow-sm disabled:pointer-events-none disabled:opacity-50"
                             >
                                 <div
                                     className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-muted-foreground transition-colors group-hover:text-foreground">
@@ -759,7 +764,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
                                 type="button"
                                 disabled={isLoading}
                                 onClick={() => galleryRef.current?.click()}
-                                className="group flex min-h-[108px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 py-4 text-center transition-all hover:-translate-y-0.5 hover:border-foreground/15 hover:bg-secondary/30 hover:shadow-sm disabled:pointer-events-none disabled:opacity-50"
+                                className="group flex min-h-[108px] flex-col items-center justify-center gap-3 rounded-2xl border border-border/70 bg-background px-4 py-4 text-center transition hover:-translate-y-0.5 hover:border-foreground/15 hover:bg-secondary/30 hover:shadow-sm disabled:pointer-events-none disabled:opacity-50"
                             >
                                 <div
                                     className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary text-muted-foreground transition-colors group-hover:text-foreground">
@@ -861,7 +866,7 @@ export function UploadForm({eventId, maxPhotosPerGuest, maxFileSizeMb,}: UploadF
                                         disabled={isLoading}
                                         onClick={() => setSelectedFilter(filter.css)}
                                         className={cn(
-                                            "shrink-0 snap-start rounded-full border px-4 py-2 text-[11px] font-medium transition-all disabled:pointer-events-none disabled:opacity-50",
+                                            "shrink-0 snap-start rounded-full border px-4 py-2 text-[11px] font-medium transition disabled:pointer-events-none disabled:opacity-50",
                                             active
                                                 ? "border-foreground bg-foreground text-background shadow-sm"
                                                 : "border-border/70 bg-card text-muted-foreground hover:border-foreground/15 hover:text-foreground"

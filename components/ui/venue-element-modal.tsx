@@ -149,7 +149,7 @@ export function VenueElementModal({
                                     type="button"
                                     onClick={() => handlePresetClick(preset)}
                                     className={cn(
-                                        "group flex min-h-[72px] items-center gap-3 rounded-2xl border p-3 text-left transition-all",
+                                        "group flex min-h-[72px] items-center gap-3 rounded-2xl border p-3 text-left transition",
                                         "hover:-translate-y-0.5 hover:shadow-sm",
                                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
                                         VENUE_COLORS[preset.color],
@@ -232,7 +232,7 @@ export function VenueElementModal({
                                         aria-pressed={active}
                                         title={key}
                                         className={cn(
-                                            "relative flex aspect-square items-center justify-center rounded-xl border transition-all",
+                                            "relative flex aspect-square items-center justify-center rounded-xl border transition",
                                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
 
                                             active
@@ -271,7 +271,7 @@ export function VenueElementModal({
                                         onClick={() => setShape(item)}
                                         aria-pressed={active}
                                         className={cn(
-                                            "flex min-h-16 flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 transition-all",
+                                            "flex min-h-16 flex-col items-center justify-center gap-2 rounded-2xl border px-2 py-3 transition",
                                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/20",
 
                                             active
@@ -309,7 +309,7 @@ export function VenueElementModal({
                                         aria-pressed={active}
                                         title={t(`colors.${key}`)}
                                         className={cn(
-                                            "relative flex h-9 w-9 items-center justify-center rounded-full transition-all",
+                                            "relative flex h-9 w-9 items-center justify-center rounded-full transition",
                                             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-2",
 
                                             active

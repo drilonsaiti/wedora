@@ -3,7 +3,9 @@
 import {useState,} from 'react'
 
 import {ArrowRight, Search, X,} from 'lucide-react'
-import {AnimatePresence, motion,} from 'framer-motion'
+import { AnimatePresence, m } from 'framer-motion'
+import type { ComponentProps } from "react";
+import { MotionProvider } from "@/components/motion-provider";
 import {useTranslations} from 'next-intl'
 
 import {GuestAvatar} from '@/components/guest-avatar'
@@ -18,7 +20,7 @@ interface HomeSearchProps {
     venueElements?: VenueElement[]
 }
 
-export function HomeSearch({
+function HomeSearchContent({
                                weddingId,
                                guests,
                                tables = [],
@@ -43,7 +45,7 @@ export function HomeSearch({
             null
         )
 
-    const { hasSearch, searching, results, layout } = usePublicSeatSearch(weddingId, query, guests)
+    const { hasSearch, searching, results, layout, unavailable } = usePublicSeatSearch(weddingId, query, guests)
 
     const selectGuest =
         (
@@ -111,7 +113,7 @@ export function HomeSearch({
             ===================================== */}
             <AnimatePresence>
                 {hasSearch && !searching && (
-                    <motion.div
+                    <m.div
                         initial={{
                             opacity:
                                 0,
@@ -218,7 +220,7 @@ export function HomeSearch({
                                                 </div>
 
                                                 <div
-                                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition-all group-hover:bg-foreground group-hover:text-background">
+                                                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-muted-foreground transition group-hover:bg-foreground group-hover:text-background">
                                                     <ArrowRight
                                                         className="h-4 w-4"
                                                         strokeWidth={
@@ -231,6 +233,10 @@ export function HomeSearch({
                                     }
                                 )}
                             </div>
+                        ) : unavailable ? (
+                            <p role="status" aria-live="polite" className="px-6 py-8 text-center text-sm text-muted-foreground">
+                                {t(unavailable.reason === 'rate_limited' ? 'searchBusy' : 'searchFailed')}
+                            </p>
                         ) : (
                             <div className="px-6 py-8 text-center">
                                 <Search
@@ -251,7 +257,7 @@ export function HomeSearch({
                                 </p>
                             </div>
                         )}
-                    </motion.div>
+                    </m.div>
                 )}
             </AnimatePresence>
 
@@ -272,4 +278,16 @@ export function HomeSearch({
             />
         </div>
     )
+}
+
+/*
+ * Loads framer-motion's DOM animation features only on pages that animate,
+ * instead of in the root layout for every page.
+ */
+export function HomeSearch(props: ComponentProps<typeof HomeSearchContent>) {
+    return (
+        <MotionProvider>
+            <HomeSearchContent {...props} />
+        </MotionProvider>
+    );
 }

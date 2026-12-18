@@ -50,7 +50,7 @@ export async function createWedding(input: CreateWeddingInput) {
     const {
         groom_name, bride_name, groom_email, bride_email, slug, wedding_date, plan, addons,
         photo_retention_days, theme_hue, enable_find_seat, enable_photo_upload,
-        auto_approve_uploads, max_photos_total, max_photos_per_guest,
+        auto_approve_uploads, max_photos_total, max_photos_per_guest, notification_locale,
     } = parsed.data;
     const { storageDays } = getWeddingEntitlements(plan, addons);
     const { data: weddingId, error } = await actor.service.rpc("save_wedding_configuration", {
@@ -58,7 +58,7 @@ export async function createWedding(input: CreateWeddingInput) {
         p_actor_id: actor.user.id,
         p_wedding: { groom_name, bride_name, groom_email, bride_email: bride_email || null, slug, wedding_date, plan, addons },
         p_settings: {
-            theme_hue, enable_find_seat, enable_photo_upload, auto_approve_uploads,
+            theme_hue, enable_find_seat, enable_photo_upload, auto_approve_uploads, notification_locale,
             max_photos_total: max_photos_total ?? null,
             max_photos_per_guest: max_photos_per_guest ?? null,
             photo_retention_days: Math.min(photo_retention_days ?? storageDays, storageDays),
@@ -103,7 +103,7 @@ export async function updateWedding(weddingId: string, input: Partial<CreateWedd
 
     const settings: Record<string, Json> = {};
     for (const key of ["theme_hue", "enable_find_seat", "enable_photo_upload", "auto_approve_uploads",
-        "max_photos_total", "max_photos_per_guest"] as const) {
+        "max_photos_total", "max_photos_per_guest", "notification_locale"] as const) {
         const value = values[key];
         if (Object.hasOwn(input, key) && value !== undefined) settings[key] = value;
     }

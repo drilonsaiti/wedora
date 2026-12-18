@@ -1,8 +1,7 @@
 "use server";
 
-import { revalidateTag } from "next/cache";
 import { cookies, headers } from "next/headers";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "node:crypto";
 
 import { createServiceClient } from "@/lib/supabase/server";
 import { photoPaths } from "@/lib/photo-paths";
@@ -12,11 +11,7 @@ import { getUploadByteLimit } from "@/lib/upload-limits";
 import { ImageProcessingBusy, processImage } from "@/lib/sharp";
 import { serverUploadSchema } from "@/schemas";
 import { getWeddingEntitlements } from "@/lib/plans";
-import {
-    getWeddingNotificationEmails,
-    photoUploadNotificationEmail,
-    sendEmail,
-} from "@/lib/email";
+import { queuePhotoUploadNotification } from "@/lib/photo-notifications";
 
 const RATE_LIMIT_WINDOW_SECONDS = 60;
 
@@ -252,52 +247,6 @@ async function runUploadPreflight(
         ok: true,
         weddingId: row.wedding_id,
     };
-}
-
-/*
- * Notifies the couple that a guest uploaded a new photo. Best-effort
- * and awaited for the same reason as the RSVP notifications: this
- * server action has no background-job primitive to keep work running
- * after the action returns, and sendEmail() is fast and never throws,
- * so awaiting it here is a safe, simple way to guarantee it runs.
- */
-async function notifyCoupleOfPhotoUpload(
-    supabase: ServiceClient,
-    weddingId: string,
-    guestName: string | null,
-): Promise<void> {
-    try {
-        const { data: wedding, error } = await supabase
-            .from("weddings")
-            .select("groom_name, bride_name, groom_email, bride_email")
-            .eq("id", weddingId)
-            .maybeSingle();
-
-        if (error || !wedding) {
-            console.error("Photo upload notification wedding lookup failed:", error);
-
-            return;
-        }
-
-        const recipients = getWeddingNotificationEmails(wedding);
-
-        if (recipients.length === 0) {
-            return;
-        }
-
-        const weddingName = [wedding.groom_name, wedding.bride_name]
-            .filter(Boolean)
-            .join(" & ");
-
-        const { subject, html } = photoUploadNotificationEmail({
-            weddingName: weddingName || "your wedding",
-            guestName,
-        });
-
-        await sendEmail({ to: recipients, subject, html });
-    } catch (error) {
-        console.error("Photo upload notification failed:", error);
-    }
 }
 
 async function verifyPhotoCommit(
@@ -537,7 +486,7 @@ export async function uploadPhotoAction(
          * STORAGE + DATABASE COMMIT
          * ============================================
          */
-        const photoId = uuidv4();
+        const photoId = randomUUID();
 
         const { original_path: originalPath, thumbnail_path: thumbnailPath } = photoPaths(eventId, photoId);
 
@@ -660,15 +609,11 @@ export async function uploadPhotoAction(
                 console.warn("Committed photo still has cleanup marker:", photoId);
             }
 
-            try {
-                revalidateTag(`gallery-photos-${weddingId}`, "max");
-
-                revalidateTag("gallery-photos", "max");
-            } catch (error) {
-                console.error("Gallery cache revalidation failed:", error);
-            }
-
-            await notifyCoupleOfPhotoUpload(supabase, weddingId, guestName ?? null);
+            /*
+             * Joins the wedding's next email digest instead of sending one
+             * email per photo; the minute worker delivers it.
+             */
+            await queuePhotoUploadNotification(supabase, weddingId, guestName ?? null);
 
             return {
                 success: true,

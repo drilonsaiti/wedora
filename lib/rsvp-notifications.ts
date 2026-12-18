@@ -10,13 +10,15 @@ export async function drainRsvpNotifications(service: ReturnType<typeof createSe
 
     for (const pending of data ?? []) {
         let delivered = false;
-        const [guest, wedding] = await Promise.all([
+        const [guest, wedding, settings] = await Promise.all([
             service.from("guests").select("first_name, last_name, rsvp_version")
                 .eq("id", pending.guest_id).eq("wedding_id", pending.wedding_id).maybeSingle(),
             service.from("weddings").select("groom_name, bride_name, groom_email, bride_email")
                 .eq("id", pending.wedding_id).maybeSingle(),
+            service.from("wedding_settings").select("notification_locale")
+                .eq("wedding_id", pending.wedding_id).maybeSingle(),
         ]);
-        if (!guest.error && !wedding.error) {
+        if (!guest.error && !wedding.error && !settings.error) {
             const recipients = wedding.data ? getWeddingNotificationEmails(wedding.data) : [];
             if (!guest.data || !recipients.length || pending.version !== guest.data.rsvp_version || !process.env.RESEND_API_KEY) {
                 delivered = true;
@@ -26,6 +28,7 @@ export async function drainRsvpNotifications(service: ReturnType<typeof createSe
                     guestName: `${guest.data.first_name} ${guest.data.last_name}`,
                     status: pending.status,
                     partySize: pending.party_size,
+                    locale: settings.data?.notification_locale,
                 });
                 delivered = await deliverEmail({ to: recipients, ...details }, `rsvp/${pending.id}`);
             }

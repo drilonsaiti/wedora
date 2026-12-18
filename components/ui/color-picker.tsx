@@ -79,7 +79,7 @@ export function ColorPicker({
                                     label
                                 }
                                 className={cn(
-                                    'group flex min-w-0 flex-col items-center gap-2 rounded-2xl border px-2 py-3 transition-all',
+                                    'group flex min-w-0 flex-col items-center gap-2 rounded-2xl border px-2 py-3 transition',
                                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25',
 
                                     active

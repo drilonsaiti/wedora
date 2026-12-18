@@ -11,7 +11,10 @@
  * function here therefore swallows its own errors and never rejects.
  */
 
+import { createTranslator } from "next-intl";
 import { Resend } from "resend";
+
+import { emailCopy, isEmailLocale, type EmailLocale } from "@/lib/email-copy";
 
 let warnedMissingApiKey = false;
 
@@ -113,62 +116,83 @@ function escapeHtml(value: string): string {
         .replace(/'/g, "&#39;");
 }
 
-function emailLayout(bodyHtml: string): string {
+function emailLayout(bodyHtml: string, footer: string): string {
     return `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #1f2933;">
 ${bodyHtml}
-<p style="margin-top: 32px; font-size: 12px; color: #9aa5b1;">Sent automatically by Wedora.</p>
+<p style="margin-top: 32px; font-size: 12px; color: #9aa5b1;">${escapeHtml(footer)}</p>
 </div>`;
 }
 
+function emailTranslator(locale: EmailLocale | string | null | undefined) {
+    const resolved = isEmailLocale(locale) ? locale : "en";
+    return createTranslator({ locale: resolved, messages: emailCopy[resolved] });
+}
+
+/*
+ * Subjects are plain text: names go in unescaped ("O'Brien", "Ana & Ben").
+ * HTML bodies receive escaped values, since ICU formatting does not escape.
+ */
 export function rsvpNotificationEmail({
                                           weddingName,
                                           guestName,
                                           status,
                                           partySize,
+                                          locale,
                                       }: {
     weddingName: string;
     guestName: string;
     status: "confirmed" | "declined" | "pending";
     partySize?: number | null;
+    locale?: EmailLocale | string | null;
 }): { subject: string; html: string } {
-    const statusLabel =
-        status === "confirmed"
-            ? "confirmed"
-            : status === "declined"
-                ? "declined"
-                : "updated";
+    const t = emailTranslator(locale);
 
-    const subject = `${escapeHtml(guestName)} ${statusLabel} their RSVP`;
+    const subject = t("rsvp.subject", { guest: guestName, status });
 
     const partySizeLine =
         typeof partySize === "number"
-            ? `<p style="margin: 4px 0; font-size: 15px;">Party size: <strong>${partySize}</strong></p>`
+            ? `<p style="margin: 4px 0; font-size: 15px;">${escapeHtml(t("rsvp.partySize", { count: partySize }))}</p>`
             : "";
 
     const html = emailLayout(`
-<h1 style="font-size: 20px; margin-bottom: 16px;">New RSVP for ${escapeHtml(weddingName)}</h1>
-<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(guestName)}</strong> just ${statusLabel} their RSVP.</p>
+<h1 style="font-size: 20px; margin-bottom: 16px;">${t("rsvp.heading", { wedding: escapeHtml(weddingName) })}</h1>
+<p style="margin: 4px 0; font-size: 15px;">${t("rsvp.body", { guest: `<strong>${escapeHtml(guestName)}</strong>`, status })}</p>
 ${partySizeLine}
-`);
+`, t("footer"));
 
     return { subject, html };
 }
 
-export function photoUploadNotificationEmail({
-                                                 weddingName,
-                                                 guestName,
-                                             }: {
+/*
+ * One digest for every photo uploaded since the last email, instead of
+ * one email per photo (see lib/photo-notifications.ts).
+ */
+export function photoUploadDigestEmail({
+                                           weddingName,
+                                           count,
+                                           latestGuestName,
+                                           locale,
+                                       }: {
     weddingName: string;
-    guestName: string | null;
+    count: number;
+    latestGuestName?: string | null;
+    locale?: EmailLocale | string | null;
 }): { subject: string; html: string } {
-    const displayName = guestName && guestName.trim() ? guestName : "A guest";
+    const t = emailTranslator(locale);
+    const wedding = weddingName.trim() || t("photos.fallbackWedding");
+    const latest = latestGuestName?.trim();
 
-    const subject = `${displayName} uploaded a new photo`;
+    const subject = t("photos.subject", { count, wedding });
+
+    const latestLine = latest
+        ? `<p style="margin: 4px 0; font-size: 15px;">${t("photos.latest", { guest: `<strong>${escapeHtml(latest)}</strong>` })}</p>`
+        : "";
 
     const html = emailLayout(`
-<h1 style="font-size: 20px; margin-bottom: 16px;">New photo for ${escapeHtml(weddingName)}</h1>
-<p style="margin: 4px 0; font-size: 15px;"><strong>${escapeHtml(displayName)}</strong> just uploaded a new photo to your gallery.</p>
-`);
+<h1 style="font-size: 20px; margin-bottom: 16px;">${t("photos.heading", { wedding: escapeHtml(wedding) })}</h1>
+<p style="margin: 4px 0; font-size: 15px;">${escapeHtml(t("photos.body", { count }))}</p>
+${latestLine}
+`, t("footer"));
 
     return { subject, html };
 }

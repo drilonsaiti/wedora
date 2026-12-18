@@ -47,7 +47,7 @@ export default async function CoupleWeddingPhotosPage({
                     ? { approved: false }
                     : undefined;
 
-    const photoResult = await getPhotosAction(weddingId, filters, 50, 0);
+    const photoResult = await getPhotosAction(weddingId, filters, 50);
 
     return (
         <AdminDashboard

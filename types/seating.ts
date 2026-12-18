@@ -59,6 +59,12 @@ export interface PublicSeatResult {
     venueElements: VenueElement[];
 }
 
+export type PublicSeatLookup =
+    | ({ status: "found" } & PublicSeatResult)
+    | { status: "not_found" }
+    | { status: "rate_limited"; retryAfterSeconds: number }
+    | { status: "error" };
+
 export interface TableWithSeats extends Table {
     table_seats: TableSeat[];
 }

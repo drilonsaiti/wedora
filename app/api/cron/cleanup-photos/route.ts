@@ -7,7 +7,7 @@ import { drainAbandonedUploads, drainStorageDeletions } from "@/lib/storage-dele
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
-    if (!hasCronSecret(request, process.env.CRON_SECRET)) {
+    if (!hasCronSecret(request, "CRON_SECRET")) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

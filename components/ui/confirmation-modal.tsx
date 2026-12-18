@@ -3,7 +3,9 @@
 import {type KeyboardEvent, type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore,} from "react";
 
 import {AlertTriangle, Loader2} from "lucide-react";
-import {AnimatePresence, motion, useReducedMotion} from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
+import type { ComponentProps } from "react";
+import { MotionProvider } from "@/components/motion-provider";
 import {createPortal} from "react-dom";
 
 import {cn} from "@/lib/utils";
@@ -33,7 +35,7 @@ interface ConfirmationModalProps {
     children?: ReactNode;
 }
 
-export function ConfirmationModal({
+function ConfirmationModalContent({
                                       open,
                                       onOpenChange,
                                       title,
@@ -225,7 +227,7 @@ export function ConfirmationModal({
     return createPortal(
         <AnimatePresence>
             {open && (
-                <motion.div
+                <m.div
                     className="fixed inset-0 z-[99999] flex items-end justify-center sm:items-center sm:p-6"
                     initial={
                         shouldReduceMotion
@@ -248,7 +250,7 @@ export function ConfirmationModal({
                     {/* =================================
                         BACKDROP
                     ================================= */}
-                    <motion.button
+                    <m.button
                         type="button"
                         aria-label={cancelLabel}
                         disabled={loading}
@@ -276,7 +278,7 @@ export function ConfirmationModal({
                     {/* =================================
                         DIALOG
                     ================================= */}
-                    <motion.div
+                    <m.div
                         ref={dialogRef}
                         role={isDestructive ? "alertdialog" : "dialog"}
                         aria-modal="true"
@@ -381,7 +383,7 @@ export function ConfirmationModal({
                                 onClick={handleConfirm}
                                 className={cn(
                                     "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6",
-                                    "text-xs font-medium tracking-[0.06em] transition-all duration-200",
+                                    "text-xs font-medium tracking-[0.06em] transition duration-200",
                                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                                     "disabled:pointer-events-none disabled:opacity-50",
 
@@ -397,10 +399,22 @@ export function ConfirmationModal({
                                 {confirmLabel}
                             </button>
                         </div>
-                    </motion.div>
-                </motion.div>
+                    </m.div>
+                </m.div>
             )}
         </AnimatePresence>,
         document.body,
+    );
+}
+
+/*
+ * Loads framer-motion's DOM animation features only on pages that animate,
+ * instead of in the root layout for every page.
+ */
+export function ConfirmationModal(props: ComponentProps<typeof ConfirmationModalContent>) {
+    return (
+        <MotionProvider>
+            <ConfirmationModalContent {...props} />
+        </MotionProvider>
     );
 }
