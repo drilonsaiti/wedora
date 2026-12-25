@@ -1,51 +1,31 @@
-import {redirect} from 'next/navigation'
-
-import {getGuests, getTables, getVenueElements,} from '@/actions/seating'
-import {CoupleSeatingView} from '@/components/couple/couple-seating-view'
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { hasCoupleAccess } from "@/lib/couple-access";
+import { CoupleSeatingView } from "@/components/couple/couple-seating-view";
+import { requireCouplePage } from "@/lib/couple-page";
+import { loadCoupleGuests, loadTables, loadVenueElements } from "@/lib/seating-data";
 
 type Props = {
     params: Promise<{
-        weddingId: string
-    }>
-}
+        weddingId: string;
+    }>;
+};
 
-export const dynamic = 'force-dynamic'
+export const dynamic = "force-dynamic";
 
-export default async function CoupleSeatingPage({
-                                                    params,
-                                                }: Props) {
-    const {weddingId} = await params
-    const supabase = await createClient()
+export default async function CoupleSeatingPage({ params }: Props) {
+    const { weddingId } = await params;
+    const { service } = await requireCouplePage(weddingId);
 
-    const {
-        data: {user},
-    } = await supabase.auth.getUser()
-
-    const service = createServiceClient();
-    if (!user || !await hasCoupleAccess(service, user, weddingId)) redirect("/couple/login");
-
-    const [
-        guests,
-        tables,
-        venueElements,
-    ] = await Promise.all([
-        getGuests(weddingId),
-        getTables(weddingId),
-        getVenueElements(
-            weddingId
-        ),
-    ])
+    const [guests, tables, venueElements] = await Promise.all([
+        loadCoupleGuests(service, weddingId),
+        loadTables(service, weddingId),
+        loadVenueElements(service, weddingId),
+    ]);
 
     return (
         <CoupleSeatingView
-            guests={guests ?? []}
-            tables={tables ?? []}
-            venueElements={
-                venueElements ?? []
-            }
+            guests={guests}
+            tables={tables}
+            venueElements={venueElements}
             weddingId={weddingId}
         />
-    )
+    );
 }

@@ -3,7 +3,7 @@
 import { cookies, headers } from "next/headers";
 import { z } from "zod";
 import { lookupPublicSeat } from "@/lib/public-seating";
-import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
+import { consumeRequestBudget, getClientNetwork } from "@/lib/request-rate-limit";
 import { readUploadSession, uploadCookie } from "@/lib/upload-session";
 import { createServiceClient } from "@/lib/supabase/server";
 import type { PublicSeatLookup } from "@/types/seating";
@@ -29,7 +29,7 @@ export async function findPublicSeat(weddingId: string, fullName: string): Promi
     const parsed = lookupSchema.safeParse({ weddingId, fullName });
     if (!parsed.success) return { status: "not_found" };
 
-    const ip = getTrustedClientIp(await headers());
+    const ip = getClientNetwork(await headers());
     const session = readUploadSession((await cookies()).get(uploadCookie)?.value);
     const service = createServiceClient();
     try {

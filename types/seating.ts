@@ -45,6 +45,10 @@ export interface GuestWithTable extends Guest {
     table_seats: Pick<TableSeat, "seat_index"> | null;
 }
 
+export type CoupleGuest = Pick<GuestWithTable,
+    "id" | "first_name" | "last_name" | "initials" | "table_id" | "created_at"
+> & { tables: Pick<Table, "number"> | null };
+
 export type PublicSeatGuest = Pick<GuestWithTable,
     "id" | "first_name" | "last_name" | "initials" | "table_id" | "seat_id" | "tables" | "table_seats"
 >;

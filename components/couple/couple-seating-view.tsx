@@ -8,15 +8,18 @@ import {
     LogOut,
     Users,
 } from "lucide-react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 
 import { signOutAction } from "@/actions/admin";
 import { VenueMap } from "@/components/venue-map";
 import { Link } from "@/lib/navigation";
-import type { GuestWithTable, Table, VenueElement } from "@/types/seating";
+import { cn } from "@/lib/utils";
+import type { CoupleGuest, Table, VenueElement } from "@/types/seating";
 
 interface CoupleSeatingViewProps {
-    guests: GuestWithTable[];
+    guests: CoupleGuest[];
     tables: Table[];
     venueElements: VenueElement[];
     weddingId: string;
@@ -204,21 +207,7 @@ export function CoupleSeatingView({
 
                     <div className="overflow-hidden rounded-[2rem] border border-border/70 bg-card/80 shadow-sm backdrop-blur">
                         {guests.length > 0 ? (
-                            <div className="divide-y divide-border/60">
-                                {guests.map((guest) => (
-                                    <GuestRow
-                                        key={guest.id}
-                                        guest={guest}
-                                        tableLabel={
-                                            guest.tables
-                                                ? t("table", {
-                                                    number: guest.tables.number,
-                                                })
-                                                : t("noTable")
-                                        }
-                                    />
-                                ))}
-                            </div>
+                            <GuestList guests={guests} />
                         ) : (
                             <div className="px-6 py-12 text-center">
                                 <Users
@@ -272,11 +261,51 @@ function StatCard({
     );
 }
 
+/** Renders only the rows in view, so a list of a thousand guests stays light. */
+function GuestList({ guests }: { guests: CoupleGuest[] }) {
+    "use no memo";
+
+    const t = useTranslations("couple.seating");
+    const parentRef = useRef<HTMLDivElement>(null);
+    const rows = useVirtualizer({
+        count: guests.length,
+        getScrollElement: () => parentRef.current,
+        estimateSize: () => 69,
+        overscan: 8,
+    });
+
+    return (
+        <div ref={parentRef} className="max-h-[68vh] overflow-y-auto" tabIndex={0} role="region" aria-label={t("guests", { count: guests.length })}>
+            <ul className="relative" style={{ height: rows.getTotalSize() }}>
+                {rows.getVirtualItems().map((row) => {
+                    const guest = guests[row.index];
+                    return (
+                        <li
+                            key={guest.id}
+                            data-index={row.index}
+                            ref={rows.measureElement}
+                            aria-setsize={guests.length}
+                            aria-posinset={row.index + 1}
+                            className={cn("absolute left-0 top-0 w-full", row.index > 0 && "border-t border-border/60")}
+                            style={{ transform: `translateY(${row.start}px)` }}
+                        >
+                            <GuestRow
+                                guest={guest}
+                                tableLabel={guest.tables ? t("table", { number: guest.tables.number }) : t("noTable")}
+                            />
+                        </li>
+                    );
+                })}
+            </ul>
+        </div>
+    );
+}
+
 function GuestRow({
                       guest,
                       tableLabel,
                   }: {
-    guest: GuestWithTable;
+    guest: CoupleGuest;
     tableLabel: string;
 }) {
     const seated = Boolean(guest.table_id);

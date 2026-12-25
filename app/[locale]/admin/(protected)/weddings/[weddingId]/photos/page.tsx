@@ -1,7 +1,6 @@
 import { getPhotosAction } from "@/actions/admin";
 import { AdminDashboard } from "@/components/admin/dashboard";
-import { redirect } from "@/lib/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireOperatorPage } from "@/lib/operator-page";
 import { notFound } from "next/navigation";
 
 export const dynamic = "force-dynamic";
@@ -22,35 +21,9 @@ export default async function AdminWeddingPhotosPage({
                                                      }: Props) {
     const { locale, weddingId } = await params;
 
-    const supabase = await createClient();
+    const { user, service } = await requireOperatorPage(locale);
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-        redirect({
-            href: "/admin/login",
-            locale,
-        });
-
-        return null;
-    }
-
-    const { data: admin } = await supabase
-        .from("admins")
-        .select("id")
-        .eq("id", user.id)
-        .single();
-
-    if (!admin) {
-        redirect({
-            href: "/admin/unauthorized",
-            locale,
-        });
-    }
-
-    const { data: wedding } = await supabase
+    const { data: wedding } = await service
         .from("weddings")
         .select(
             `
@@ -63,16 +36,9 @@ export default async function AdminWeddingPhotosPage({
             `,
         )
         .eq("id", weddingId)
-        .single();
+        .maybeSingle();
 
-    if (!wedding) {
-        redirect({
-            href: "/admin/weddings",
-            locale,
-        });
-
-        notFound();
-    }
+    if (!wedding) notFound();
 
     const { filter } = await searchParams;
 

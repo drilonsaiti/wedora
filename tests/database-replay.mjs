@@ -37,7 +37,8 @@ try {
     const rights = await db.query(`
         select
             not has_table_privilege('anon', 'public.gallery_tokens', 'select') as tokens_private,
-            not has_table_privilege('authenticated', 'public.photos', 'insert,update,delete') as paths_private,
+            not has_table_privilege('authenticated', 'public.photos', 'select,insert,update,delete') as photos_private,
+            not has_table_privilege('authenticated', 'public.guests', 'select,insert,update,delete') as guests_private,
             not has_function_privilege('anon', 'public.lookup_wedding_guest_ids(uuid,text,boolean)', 'execute') as lookup_private,
             not has_function_privilege('authenticated', 'public.finalize_guest_photo_upload(uuid,uuid,uuid,text,text,text,text,text,bigint,integer,integer,boolean)', 'execute') as upload_private,
             not exists (select from pg_policies where schemaname = 'storage' and cmd = 'INSERT') as storage_private
@@ -97,11 +98,92 @@ try {
     const enqueue = "select public.enqueue_photo_zip_export($1,$2,'all',150) as id";
     const pending = (await db.query(enqueue, [wedding, operator])).rows[0].id;
     assert.equal((await db.query(enqueue, [wedding, operator])).rows[0].id, pending);
-    const job = (await db.query("select id, attempts, storage_path from public.claim_photo_zip_export()")).rows[0];
-    assert.equal(job.id, pending);
-    assert.equal(job.attempts, 1);
-    await db.query("delete from public.photo_zip_exports where id = $1", [job.id]);
-    assert.equal((await db.query("select object_path from public.storage_deletions")).rows[0].object_path, job.storage_path);
+    const claim = async () => (await db.query("select id, attempts, lease_id from public.claim_photo_zip_export()")).rows[0];
+    const savePart = async (lease, path, last) => (await db.query(
+        "select public.save_photo_zip_part($1, $2, 75, 1000, $3) as saved", [lease, path, last])).rows[0].saved;
+    const reserve = (path) => db.query(
+        "insert into public.storage_deletions (bucket, object_path, retry_at) values ('photo-exports', $1, now() + interval '1 hour')", [path]);
+    const deletions = async () => (await db.query(
+        "select object_path from public.storage_deletions where bucket = 'photo-exports' and retry_at <= now() order by object_path")).rows.map((row) => row.object_path);
+
+    const first = await claim();
+    assert.equal(first.id, pending);
+    assert.equal(first.attempts, 1);
+    assert.equal(await claim(), undefined, "a running export cannot be claimed twice");
+    await reserve("export/one.zip");
+    assert.equal(await savePart(first.lease_id, "export/one.zip", pending), true);
+    assert.equal((await db.query("select count(*)::int as count from public.storage_deletions")).rows[0].count, 0, "a saved part is kept");
+    await db.query("update public.photo_zip_exports set status = 'queued', lease_id = null, available_at = now() where id = $1", [pending]);
+    const second = await claim();
+    assert.equal(second.attempts, 1, "progress resets the attempt counter");
+    assert.equal(await savePart(first.lease_id, "export/late.zip", pending), false, "a run that lost its lease cannot add parts");
+    assert.equal(await savePart(second.lease_id, "export/two.zip", pending), true);
+    assert.deepEqual((await db.query("select part_number from public.photo_zip_parts order by part_number")).rows, [{ part_number: 1 }, { part_number: 2 }]);
+    await db.query(`update public.photo_zip_exports set status = 'ready', lease_id = null, completed_at = now(),
+        archive_photo_count = 150 where id = $1`, [pending]);
+    assert.equal((await db.query(enqueue, [wedding, operator])).rows[0].id, pending, "a fresh export is offered again");
+    await db.query("delete from public.photo_zip_exports where id = $1", [pending]);
+    assert.deepEqual(await deletions(), ["export/one.zip", "export/two.zip"], "removing an export queues its files");
+
+    // Guest upload, exactly as the app runs it. Definitions alone are not
+    // enough: this function once failed on every call without a test noticing.
+    const [{ id: uploadEvent }] = (await db.query("select id from public.events where wedding_id = $1", [wedding])).rows;
+    const begin = async (session, network = "n".repeat(32)) => (await db.query(
+        "select ok, wedding_id, code from public.begin_guest_photo_upload($1, $2, $3, $4, 5, 6, 60)",
+        [uploadEvent, session, session.padEnd(32, "-"), network])).rows[0];
+    assert.deepEqual(await begin("browser-one"), { ok: true, wedding_id: wedding, code: null });
+    for (let i = 0; i < 4; i++) await begin("browser-one");
+    assert.equal((await begin("browser-one")).code, "RATE_LIMITED", "one browser is limited");
+    assert.equal((await begin("browser-two")).ok, true, "another browser on the same network is not");
+    assert.equal((await begin("browser-three")).code, "RATE_LIMITED", "the network limit applies");
+    const upload = (await db.query("select gen_random_uuid() as id")).rows[0].id;
+    const uploadPaths = ["original", "thumbnail"].map((name) => `${uploadEvent}/${upload}/${name}.webp`);
+    await db.query("select public.register_photo_upload_cleanup_job($1, $2, $3)", [upload, ...uploadPaths]);
+    assert.deepEqual((await db.query("select * from public.finalize_guest_photo_upload($1,$2,$3,'browser-one','Ana','Congratulations',$4,$5,1000,10,10,true)",
+        [upload, uploadEvent, wedding, ...uploadPaths])).rows, [{ ok: true, code: null }]);
+    await db.query("select public.complete_photo_upload_cleanup_job($1)", [upload]);
+    assert.equal((await db.query("select * from public.get_stale_photo_upload_cleanup_jobs(10, 0)")).rows.length, 0);
+    await db.query("update public.wedding_settings set max_photos_per_guest = 1 where wedding_id = $1", [wedding]);
+    assert.equal((await begin("browser-one", null)).code, "PHOTO_LIMIT_REACHED");
+
+    // RSVP emails: replies of one wedding are collected and claimed once.
+    const replies = async () => (await db.query("select * from public.claim_rsvp_notifications(20, 600)")).rows;
+    const token = (await db.query("select guest_token from public.guests where id = $1", [guest])).rows[0].guest_token;
+    const reply = (status, version) => db.query(
+        "select public.record_guest_rsvp($1,$2,$3,null,null,'find_seat',null,null,$4,$5)", [wedding, guest, status, token, version]);
+    await reply("declined", 1);
+    await reply("confirmed", 2);
+    assert.deepEqual(await replies(), [], "replies wait before they are sent");
+    await db.query("update public.rsvp_changes set notify_at = now() where version = 2");
+    const claimed = await replies();
+    assert.deepEqual(claimed.map((row) => [row.status, row.is_current]), [["declined", false], ["confirmed", true]]);
+    assert.deepEqual(await replies(), [], "a second worker cannot send the same replies");
+    await db.query("select public.finish_rsvp_notifications($1, true)", [claimed.map((row) => row.change_id)]);
+    assert.equal((await db.query("select count(*)::int as count from public.rsvp_changes where notify_at is not null")).rows[0].count, 0);
+
+    // Direct Data API access as each kind of account (policies checked with the grants restored).
+    await db.query("grant select on public.guests, public.photos, public.wedding_settings to authenticated");
+    const [{ id: creator }] = (await db.query("insert into auth.users (email) values ('former@example.test') returning id")).rows;
+    await db.query("update public.weddings set owner_user_id = $1 where id = $2", [creator, wedding]);
+    await db.query("update auth.users set raw_app_meta_data = $1 where id = $2", [coupleMetadata, couple]);
+    const visible = async (id, metadata = {}) => {
+        await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)",
+            [id, JSON.stringify({ app_metadata: metadata })]);
+        await db.exec("set role authenticated");
+        const { rows: [row] } = await db.query(`select (select count(*)::int from public.weddings) as weddings,
+            (select count(*)::int from public.guests) as guests, (select count(*)::int from public.photos) as photos,
+            (select count(*)::int from public.wedding_settings) as settings`);
+        await db.exec("reset role");
+        return row;
+    };
+    assert.deepEqual(await visible(operator), { weddings: 2, guests: 1, photos: 1, settings: 2 });
+    assert.deepEqual(await visible(couple, coupleMetadata), { weddings: 0, guests: 1, photos: 1, settings: 1 });
+    assert.deepEqual(await visible(couple, { ...coupleMetadata, wedding_id: other }), { weddings: 0, guests: 0, photos: 0, settings: 0 });
+    assert.deepEqual(await visible(creator), { weddings: 0, guests: 0, photos: 0, settings: 0 }, "creating a wedding grants no access by itself");
+    await db.query("revoke select on public.guests, public.photos, public.wedding_settings from authenticated");
+    await assert.rejects(db.query("select public.record_guest_rsvp($1,$2,'declined',null,null,'admin',$3,null,null,null)",
+        [wedding, guest, creator]), /not authorized/);
+    await db.query("update public.weddings set owner_user_id = $1 where id = $2", [operator, wedding]);
 
     const [{ id: event }] = (await db.query("select id from public.events where wedding_id = $1", [other])).rows;
     const [{ id: photoId }] = (await db.query("select gen_random_uuid() as id")).rows;
@@ -143,7 +225,7 @@ try {
     await assert.rejects(db.query("select public.save_wedding_configuration($1, $2, '{}', $3)",
         [wedding, operator, { notification_locale: "xx" }]), "unknown email languages are rejected");
 
-    console.log(`Replayed ${migrations.length} migrations and verified permissions, seating, RSVP, ZIP lifecycle and photo email digests.`);
+    console.log(`Replayed ${migrations.length} migrations and verified permissions, access rules, seating, uploads, RSVP, multi-part exports and email digests.`);
 } catch (error) {
     console.error(error.message);
     if (error.where) console.error(error.where);

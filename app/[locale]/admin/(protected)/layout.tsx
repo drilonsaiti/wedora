@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 
-import { redirect } from "@/lib/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireOperatorPage } from "@/lib/operator-page";
 import { AdminNavBar } from "@/components/admin/admin-nav-bar";
 
 interface AdminLayoutProps {
@@ -17,35 +16,7 @@ export default async function AdminLayout({
                                           }: AdminLayoutProps) {
     const { locale } = await params;
 
-    const supabase = await createClient();
-
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-        redirect({
-            href: "/admin/login",
-            locale,
-        });
-
-        return null;
-    }
-
-    const { data: admin } = await supabase
-        .from("admins")
-        .select("id")
-        .eq("id", user.id)
-        .single();
-
-    if (!admin) {
-        redirect({
-            href: "/admin/unauthorized",
-            locale,
-        });
-
-        return null;
-    }
+    const { user } = await requireOperatorPage(locale);
 
     return (
         <div className="relative min-h-screen bg-background">

@@ -21,13 +21,19 @@ export const LOGIN_EMAIL_RATE_LIMIT_MAX = 5;
 export const LOGIN_IP_RATE_LIMIT_MAX = 20;
 
 /*
- * Used only when no trusted client address is available (self-hosted
- * without TRUSTED_CLIENT_IP_HEADER): a per-account budget still stops
- * password guessing. It is looser than the per-source-and-account bucket
- * because everyone shares it, so a stranger can at worst delay the real
- * owner's login for one window.
+ * Total guesses against one account from every network together. Without it,
+ * someone with many addresses gets a fresh budget for each one. Browsers that
+ * have signed in to the account before use their own budget instead, so a
+ * stranger cannot lock the owner out (see lib/login-device.ts).
  */
-export const LOGIN_ACCOUNT_RATE_LIMIT_MAX = 10;
+export const LOGIN_ACCOUNT_RATE_LIMIT_MAX = 30;
+
+/*
+ * The same cap when no trusted client address is available (self-hosted
+ * without TRUSTED_CLIENT_IP_HEADER) and it is the only one, and for a browser
+ * that is already known.
+ */
+export const LOGIN_ACCOUNT_ONLY_RATE_LIMIT_MAX = 10;
 
 export type LoginRole = "admin" | "couple";
 
@@ -53,23 +59,4 @@ export function hashLoginRateLimitKey(value: string, secret: string): string {
 
 export function normalizeLoginEmail(email: string): string {
     return email.trim().toLowerCase();
-}
-
-export function buildEmailRateLimitKey(
-    role: LoginRole,
-    email: string,
-    secret: string
-): string {
-    return hashLoginRateLimitKey(
-        `login:${role}:email:${normalizeLoginEmail(email)}`,
-        secret
-    );
-}
-
-export function buildIpRateLimitKey(
-    role: LoginRole,
-    ip: string,
-    secret: string
-): string {
-    return hashLoginRateLimitKey(`login:${role}:ip:${ip}`, secret);
 }

@@ -1,7 +1,6 @@
 import type {WeddingRow, WeddingSettings,} from '@/components/admin/weddings-page-client'
 import {WeddingsPageClient} from '@/components/admin/weddings-page-client'
-import {redirect} from '@/lib/navigation'
-import {createClient} from '@/lib/supabase/server'
+import {requireOperatorPage} from '@/lib/operator-page'
 
 export const dynamic =
     'force-dynamic'
@@ -39,47 +38,13 @@ export default async function AdminWeddingsListPage({
     const {locale} =
         await params
 
-    const supabase =
-        await createClient()
-
-    const {
-        data: {user},
-    } =
-        await supabase.auth.getUser()
-
-    if (!user) {
-        redirect({
-            href: '/admin/login',
-            locale,
-        })
-
-        return null
-    }
-
-    const {data: admin} =
-        await supabase
-            .from('admins')
-            .select('id')
-            .eq(
-                'id',
-                user.id
-            )
-            .single()
-
-    if (!admin) {
-        redirect({
-            href: '/admin/login',
-            locale,
-        })
-
-        return null
-    }
+    const {user, service} = await requireOperatorPage(locale)
 
     const {
         data,
         error,
     } =
-        await supabase
+        await service
             .from('weddings')
             .select(`
                 id,

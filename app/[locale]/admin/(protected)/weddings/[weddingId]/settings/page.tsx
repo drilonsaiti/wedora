@@ -2,8 +2,7 @@ import { WeddingDataControls } from "@/components/admin/wedding-data-controls";
 import { EditWeddingForm } from "@/components/admin/edit-wedding-form";
 import { QrCodeCard } from "@/components/admin/qr-code-card";
 import { RsvpApiKeyManager } from "@/components/admin/rsvp-api-key-manager";
-import { redirect } from "@/lib/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { requireOperatorPage } from "@/lib/operator-page";
 import { getWeddingEntitlements } from "@/lib/plans";
 import { notFound } from "next/navigation";
 
@@ -17,35 +16,9 @@ type Props = {
 export default async function WeddingSettingsPage({ params }: Props) {
     const { locale, weddingId } = await params;
 
-    const supabase = await createClient();
+    const { service } = await requireOperatorPage(locale);
 
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-        redirect({
-            href: "/admin/login",
-            locale,
-        });
-
-        return null;
-    }
-
-    const { data: admin } = await supabase
-        .from("admins")
-        .select("id")
-        .eq("id", user.id)
-        .single();
-
-    if (!admin) {
-        redirect({
-            href: "/admin/unauthorized",
-            locale,
-        });
-    }
-
-    const { data: wedding, error } = await supabase
+    const { data: wedding, error } = await service
         .from("weddings")
         .select(
             `

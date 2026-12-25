@@ -215,6 +215,12 @@
           "confirm": "Supprimer le lien"
         }
       },
+      "zipParts": {
+        "title": "Vos photos sont prêtes",
+        "description": "{photos} photos dans {parts} fichiers. Téléchargez chaque fichier. Les liens fonctionnent pendant une heure.",
+        "file": "Fichier {number}",
+        "details": "{count, plural, one {# photo} other {# photos}}, {size} Mo"
+      },
       "notifications": {
         "photoDeleted": "Photo supprimée",
         "galleryLinkDeleted": "Lien de galerie supprimé",

@@ -163,6 +163,36 @@ ${partySizeLine}
     return { subject, html };
 }
 
+const DIGEST_NAMES = 40;
+
+/*
+ * One email for all replies since the last one (see lib/rsvp-notifications.ts).
+ */
+export function rsvpDigestEmail({ weddingName, replies, locale }: {
+    weddingName: string;
+    replies: { guestName: string; status: "confirmed" | "declined" | "pending"; partySize: number | null }[];
+    locale?: EmailLocale | string | null;
+}): { subject: string; html: string } {
+    const t = emailTranslator(locale);
+    const wedding = weddingName.trim() || t("photos.fallbackWedding");
+    const line = (text: string) => `<p style="margin: 4px 0; font-size: 15px;">${text}</p>`;
+
+    const lines = replies.slice(0, DIGEST_NAMES).map(({ guestName, status, partySize }) => line(
+        `<strong>${escapeHtml(guestName)}</strong>: ${escapeHtml(t("rsvpDigest.status", { status }))}${partySize && partySize > 1 ? ` (${partySize})` : ""}`,
+    ));
+    const more = replies.length - lines.length;
+    const count = (status: string) => replies.filter((reply) => reply.status === status).length;
+
+    return {
+        subject: t("rsvpDigest.subject", { count: replies.length, wedding }),
+        html: emailLayout(`
+<h1 style="font-size: 20px; margin-bottom: 16px;">${t("rsvpDigest.heading", { wedding: escapeHtml(wedding) })}</h1>
+${line(escapeHtml(t("rsvpDigest.summary", { confirmed: count("confirmed"), declined: count("declined") })))}
+<div style="margin-top: 16px;">${lines.join("")}${more > 0 ? line(escapeHtml(t("rsvpDigest.more", { count: more }))) : ""}</div>
+`, t("footer")),
+    };
+}
+
 /*
  * One digest for every photo uploaded since the last email, instead of
  * one email per photo (see lib/photo-notifications.ts).

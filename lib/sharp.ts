@@ -3,7 +3,11 @@ import { Worker } from "node:worker_threads";
 
 const maxPixels = 26_000_000;
 const decodeTimeoutMs = 12_000;
+const maxDecoders = 2;
+const maxWaiting = 12;
+const maxWaitMs = 15_000;
 let activeDecoders = 0;
+const waiting: (() => void)[] = [];
 
 const heicBrands = new Set(["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs", "mif1", "msf1"]);
 
@@ -61,9 +65,39 @@ async function decodeHeic(buffer: Buffer) {
 
 export class ImageProcessingBusy extends Error {}
 
+/*
+ * Only a few photos are decoded at once, because each needs a lot of memory.
+ * Others wait briefly for their turn: a photo takes about a second, so
+ * several guests uploading together all get through instead of seeing an error.
+ */
+async function takeDecoder() {
+    if (activeDecoders < maxDecoders) {
+        activeDecoders++;
+        return;
+    }
+    if (waiting.length >= maxWaiting) throw new ImageProcessingBusy("Image processing is busy");
+    await new Promise<void>((resolve, reject) => {
+        const turn = () => {
+            clearTimeout(timer);
+            resolve();
+        };
+        const timer = setTimeout(() => {
+            waiting.splice(waiting.indexOf(turn), 1);
+            reject(new ImageProcessingBusy("Image processing is busy"));
+        }, maxWaitMs);
+        waiting.push(turn);
+    });
+}
+
+function releaseDecoder() {
+    const next = waiting.shift();
+    // Hand the slot straight to the next photo, so nobody can jump the queue.
+    if (next) next();
+    else activeDecoders--;
+}
+
 export async function processImage(buffer: Buffer) {
-    if (activeDecoders >= 2) throw new ImageProcessingBusy("Image processing is busy");
-    activeDecoders++;
+    await takeDecoder();
     try {
         const isHeic = isHeicBuffer(buffer);
         if (!isHeic && !isRasterBuffer(buffer)) throw new Error("Unsupported image format");
@@ -86,6 +120,6 @@ export async function processImage(buffer: Buffer) {
 
         return { optimizedBuffer: original.data, thumbnailBuffer, width: original.info.width, height: original.info.height };
     } finally {
-        activeDecoders--;
+        releaseDecoder();
     }
 }

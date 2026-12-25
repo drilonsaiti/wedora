@@ -1,7 +1,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServiceClient } from "@/lib/supabase/server";
 import { getWeddingEntitlements } from "@/lib/plans";
-import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
+import { consumeRequestBudget, getClientNetwork } from "@/lib/request-rate-limit";
 
 const keyPrefix = "wr_live_";
 const keyPattern = /^wr_live_[A-Za-z0-9_-]{43}$/;
@@ -35,7 +35,7 @@ export async function resolveRsvpApiActor(request: Request, weddingSlug: string 
     if (!keyPattern.test(raw)) throw invalidKey();
 
     const service = createServiceClient();
-    const source = getTrustedClientIp(request.headers) ?? "shared";
+    const source = getClientNetwork(request.headers) ?? "shared";
     let retryAfter: number;
     try {
         retryAfter = await consumeRequestBudget(service, `rsvp:pre-auth:${source}`, 150, 60);

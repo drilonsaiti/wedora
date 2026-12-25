@@ -26,14 +26,16 @@ async function loadPublicSeatingLayout(weddingId: string) {
     return { tables: (tables.data ?? []) as Table[], venueElements: (venue.data ?? []) as VenueElement[] };
 }
 
+export const floorPlanTag = (weddingId: string) => `floor-plan-${weddingId}`;
+
 /*
  * The floor plan is the same for every guest of a wedding, so one cached
- * copy serves every lookup. actions/seating.ts revalidates these tags
- * whenever a table or venue element changes.
+ * copy serves every lookup. It holds tables and venue elements only, never
+ * guests. Changing the plan or erasing the wedding expires the tag.
  */
 export async function getPublicSeatingLayout(weddingId: string) {
     return unstable_cache(loadPublicSeatingLayout, ["public-seating-layout", weddingId], {
-        tags: [`tables-${weddingId}`, `venue-elements-${weddingId}`],
+        tags: [floorPlanTag(weddingId)],
         revalidate: 300,
     })(weddingId);
 }

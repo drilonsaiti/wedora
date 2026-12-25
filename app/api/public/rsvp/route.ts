@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
 import { enforceRsvpRateLimit, resolveRsvpApiActor, RsvpApiError } from "@/lib/rsvp-auth";
 import { recordRsvp, resolveRsvpGuest, serializeGuest } from "@/lib/guest-rsvp";
 import { rsvpLookupSchema, rsvpUpdateSchema } from "@/schemas";
@@ -71,7 +70,6 @@ export async function POST(request: Request) {
             p_source: "api", p_actor_key_id: actor.apiKeyId, p_actor_user_id: null, p_token: null,
             p_expected_version: input.expectedVersion ?? guest.rsvp_version,
         });
-        revalidateTag(`guests-${actor.wedding.id}`, { expire: 0 });
         return NextResponse.json({ guest: serializeGuest(result) }, { headers: baseHeaders });
     } catch (error) {
         return handleError(error);

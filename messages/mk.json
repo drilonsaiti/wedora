@@ -231,6 +231,12 @@
           "confirm": "Избриши линк"
         }
       },
+      "zipParts": {
+        "title": "Вашите фотографии се подготвени",
+        "description": "{photos} фотографии во {parts} датотеки. Преземете ја секоја датотека. Врските важат еден час.",
+        "file": "Датотека {number}",
+        "details": "{count, plural, one {# фотографија} other {# фотографии}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Фотографијата е избришана",
         "galleryLinkDeleted": "Линкот до галеријата е избришан",

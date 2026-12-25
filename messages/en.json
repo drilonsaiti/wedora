@@ -231,6 +231,12 @@
           "confirm": "Delete link"
         }
       },
+      "zipParts": {
+        "title": "Your photos are ready",
+        "description": "{photos} photos in {parts} files. Download each file; the links work for one hour.",
+        "file": "File {number}",
+        "details": "{count, plural, one {# photo} other {# photos}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Photo deleted",
         "galleryLinkDeleted": "Gallery link deleted",

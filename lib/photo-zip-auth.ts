@@ -1,10 +1,8 @@
-import { hasCoupleAccess } from "@/lib/couple-access";
-import type { User } from "@supabase/supabase-js";
-
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { isCoupleOf } from "@/lib/couple-access";
+import { logFailure } from "@/lib/log";
+import { getSession } from "@/lib/operator";
 import { getWeddingEntitlements } from "@/lib/plans";
-
-export type PhotoZipRole = "admin" | "owner" | "couple";
+import { createServiceClient } from "@/lib/supabase/server";
 
 export class PhotoZipHttpError extends Error {
     status: number;
@@ -18,89 +16,26 @@ export class PhotoZipHttpError extends Error {
     }
 }
 
-export async function getPhotoZipActor() {
-    const authClient = await createClient();
-
-    const {
-        data: { user },
-        error,
-    } = await authClient.auth.getUser();
-
-    if (error || !user) {
-        throw new PhotoZipHttpError(401, "UNAUTHORIZED", "Unauthorized");
-    }
-
-    return {
-        user,
-        service: createServiceClient(),
-    };
-}
-
-export async function authorizePhotoZipWedding(
-    actor: {
-        user: User;
-        service: ReturnType<typeof createServiceClient>;
-    },
-    weddingId: string,
-) {
-    const { user, service } = actor;
-
-    const [adminResult, weddingResult] = await Promise.all([
-        service.from("admins").select("id").eq("id", user.id).maybeSingle(),
-
-        service
-            .from("weddings")
-            .select("id, owner_user_id, plan, addons")
-            .eq("id", weddingId)
-            .maybeSingle(),
+/** Every ZIP request passes here: operators and the wedding's own couple only. */
+export async function authorizePhotoZipWedding(weddingId: string) {
+    const service = createServiceClient();
+    const [session, { data: wedding, error }] = await Promise.all([
+        getSession(),
+        service.from("weddings")
+            .select("id, plan, addons, groom_email, bride_email, wedding_settings(enable_couple_login)")
+            .eq("id", weddingId).maybeSingle(),
     ]);
-
-    if (adminResult.error) {
-        console.error("ZIP admin lookup error:", adminResult.error);
-
-        throw new PhotoZipHttpError(
-            500,
-            "AUTHORIZATION_FAILED",
-            "Unable to verify access",
-        );
+    if (!session) throw new PhotoZipHttpError(401, "UNAUTHORIZED", "Unauthorized");
+    if (error) {
+        logFailure("ZIP wedding lookup error:", error);
+        throw new PhotoZipHttpError(500, "WEDDING_LOOKUP_FAILED", "Unable to load wedding");
     }
-
-    if (weddingResult.error) {
-        console.error("ZIP wedding lookup error:", weddingResult.error);
-
-        throw new PhotoZipHttpError(
-            500,
-            "WEDDING_LOOKUP_FAILED",
-            "Unable to load wedding",
-        );
-    }
-
-    const wedding = weddingResult.data;
-
-    if (!wedding) {
-        throw new PhotoZipHttpError(404, "WEDDING_NOT_FOUND", "Wedding not found");
-    }
-
-    let role: PhotoZipRole | null = null;
-
-    if (adminResult.data) {
-        role = "admin";
-    }
-
-    if (!role && wedding.owner_user_id === user.id) {
-        role = "owner";
-    }
-
-    if (!role && await hasCoupleAccess(service, user, wedding.id)) role = "couple";
-
-    if (!role) {
+    // The same answer for a missing wedding and a forbidden one.
+    if (!wedding || (!session.isOperator && !isCoupleOf(session.user, weddingId, wedding))) {
         throw new PhotoZipHttpError(403, "FORBIDDEN", "Forbidden");
     }
 
-    // Bulk photo ZIP export is a paid-plan feature (see lib/plans.ts) --
-    // gated here, the one place every ZIP request passes through,
-    // regardless of who's asking (admin/owner/couple) or which route
-    // triggered it.
+    // Bulk photo export is a paid-plan feature (see lib/plans.ts).
     if (!getWeddingEntitlements(wedding.plan, wedding.addons).bulkPhotoExport) {
         throw new PhotoZipHttpError(
             403,
@@ -109,9 +44,5 @@ export async function authorizePhotoZipWedding(
         );
     }
 
-    return {
-        ...actor,
-        wedding,
-        role,
-    };
+    return { user: session.user, service };
 }

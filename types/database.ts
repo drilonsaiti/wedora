@@ -147,6 +147,15 @@ export type Database = {
                 Update: Partial<PhotoZipExportRow>;
                 Relationships: [];
             };
+            photo_zip_parts: {
+                Row: {
+                    export_id: string; part_number: number; object_path: string;
+                    photo_count: number; byte_size: number; last_photo_id: string;
+                };
+                Insert: never;
+                Update: never;
+                Relationships: [];
+            };
             photo_upload_notifications: {
                 Row: {
                     wedding_id: string;
@@ -660,6 +669,20 @@ export type Database = {
                 Returns: string;
             };
             claim_photo_zip_export: { Args: never; Returns: PhotoZipExportRow[] };
+            save_photo_zip_part: {
+                Args: {
+                    p_lease_id: string; p_object_path: string; p_photo_count: number; p_byte_size: number; p_last_photo_id: string;
+                };
+                Returns: boolean;
+            };
+            claim_rsvp_notifications: {
+                Args: { p_weddings: number; p_claim_seconds: number };
+                Returns: {
+                    wedding_id: string; change_id: string; attempts: number; is_current: boolean;
+                    guest_name: string; status: RsvpStatus; party_size: number | null;
+                }[];
+            };
+            finish_rsvp_notifications: { Args: { p_change_ids: string[]; p_delivered: boolean }; Returns: undefined };
             get_stale_photo_upload_cleanup_jobs: {
                 Args: { p_limit: number; p_older_than_seconds: number };
                 Returns: { photo_id: string; original_path: string; thumbnail_path: string }[];
@@ -897,7 +920,7 @@ export type PhotoZipExportRow = {
     status: "queued" | "processing" | "ready" | "failed";
     requested_photo_count: number;
     archive_photo_count: number | null;
-    storage_path: string | null;
+    lease_id: string | null;
     error_code: string | null;
     error_detail: string | null;
     attempts: number;

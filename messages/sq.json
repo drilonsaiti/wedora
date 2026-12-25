@@ -231,6 +231,12 @@
           "confirm": "Fshi linkun"
         }
       },
+      "zipParts": {
+        "title": "Fotot tuaja janë gati",
+        "description": "{photos} foto në {parts} skedarë. Shkarkoni secilin skedar. Lidhjet funksionojnë për një orë.",
+        "file": "Skedari {number}",
+        "details": "{count, plural, one {# foto} other {# foto}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Fotoja u fshi",
         "galleryLinkDeleted": "Linku i galerisë u fshi",

@@ -15,6 +15,9 @@ const ACCEPTED_IMAGE_TYPES = [
 
 const MAX_FILE_SIZE_BYTES = MAX_UPLOAD_BYTES;
 
+/** Text for the database: Postgres cannot store a NUL character. */
+const plainText = () => z.string().refine((value) => !value.includes("\0"), "validation.required");
+
 export const uploadFormSchema = z.object({
     guestName: z
         .string()
@@ -84,10 +87,9 @@ export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export const serverUploadSchema = z.object({
     eventId: z.string().uuid("validation.invalidEventId"),
 
-    guestName: z.string().max(100, "validation.nameLength").optional().nullable(),
+    guestName: plainText().max(100, "validation.nameLength").optional().nullable(),
 
-    message: z
-        .string()
+    message: plainText()
         .max(500, "validation.messageLength")
         .optional()
         .nullable(),
@@ -117,13 +119,11 @@ export const serverUploadSchema = z.object({
 export type ServerUploadValues = z.infer<typeof serverUploadSchema>;
 
 export const guestSchema = z.object({
-    first_name: z
-        .string()
+    first_name: plainText()
         .min(1, "validation.required")
         .max(50, "validation.maxFiftyChars"),
 
-    last_name: z
-        .string()
+    last_name: plainText()
         .min(1, "validation.required")
         .max(50, "validation.maxFiftyChars"),
 
@@ -133,21 +133,21 @@ export const guestSchema = z.object({
 export type GuestFormValues = z.infer<typeof guestSchema>;
 
 const seatSidesSchema = z.object({
-    top: z.number().min(0, "validation.positiveOrZero"),
-    right: z.number().min(0, "validation.positiveOrZero"),
-    bottom: z.number().min(0, "validation.positiveOrZero"),
-    left: z.number().min(0, "validation.positiveOrZero"),
+    top: z.number().int("validation.invalidNumber").min(0, "validation.positiveOrZero"),
+    right: z.number().int("validation.invalidNumber").min(0, "validation.positiveOrZero"),
+    bottom: z.number().int("validation.invalidNumber").min(0, "validation.positiveOrZero"),
+    left: z.number().int("validation.invalidNumber").min(0, "validation.positiveOrZero"),
 });
 
 export type SeatSides = z.infer<typeof seatSidesSchema>;
 
 export const tableSchema = z
     .object({
-        number: z.number().min(1, "validation.required"),
+        number: z.number().int("validation.invalidNumber").min(1, "validation.required").max(9999, "validation.invalidNumber"),
 
         seats: z.number().int().min(1, "validation.required").max(300),
 
-        label: z.string().optional(),
+        label: plainText().max(60, "validation.maxSixtyChars").optional(),
 
         shape: z.enum(["round", "rectangle", "square"]),
 
@@ -208,7 +208,7 @@ const weddingFields = z
             .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "validation.invalidSlug")
             .refine((slug) => !reservedWeddingSlugs.has(slug), "validation.invalidSlug"),
 
-        wedding_date: z.string().min(1, "validation.required"),
+        wedding_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "validation.required"),
 
         theme_hue: z
             .number()
@@ -301,7 +301,7 @@ export const editWeddingSchema = z
             .optional()
             .or(z.literal("")),
 
-        wedding_date: z.string().min(1, "validation.required"),
+        wedding_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "validation.required"),
 
         theme_hue: z
             .number()
@@ -334,8 +334,8 @@ export type RsvpStatusValue = z.infer<typeof rsvpStatusEnum>;
 
 const rsvpIdentitySchema = z.object({
     weddingSlug: z.string().trim().min(1, "validation.required").max(60, "validation.maxSixtyChars"),
-    firstName: z.string().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
-    lastName: z.string().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
+    firstName: plainText().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
+    lastName: plainText().trim().min(1, "validation.required").max(50, "validation.maxFiftyChars").optional(),
     guestId: z.string().uuid().optional(),
 });
 

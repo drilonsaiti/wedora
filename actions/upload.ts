@@ -3,9 +3,10 @@
 import { cookies, headers } from "next/headers";
 import { randomUUID } from "node:crypto";
 
+import { logFailure } from "@/lib/log";
 import { createServiceClient } from "@/lib/supabase/server";
 import { photoPaths } from "@/lib/photo-paths";
-import { getTrustedClientIp } from "@/lib/request-rate-limit";
+import { getClientNetwork } from "@/lib/request-rate-limit";
 import { hashUploadRateKey, readUploadSession, uploadCookie } from "@/lib/upload-session";
 import { getUploadByteLimit } from "@/lib/upload-limits";
 import { ImageProcessingBusy, processImage } from "@/lib/sharp";
@@ -18,10 +19,11 @@ const RATE_LIMIT_WINDOW_SECONDS = 60;
 const SESSION_RATE_LIMIT_MAX = 5;
 
 /*
- * Several wedding guests can share the same venue Wi-Fi.
- * Keep the IP bucket looser than the browser-session bucket.
+ * A whole party can share the venue's Wi-Fi address, so this only stops a
+ * script: at 30 a minute, 70 of 100 guests uploading together were refused.
+ * Each browser keeps its own tight limit above, and every wedding its total.
  */
-const IP_RATE_LIMIT_MAX = 30;
+const IP_RATE_LIMIT_MAX = 180;
 
 export type UploadPhotoErrorCode =
     | "INVALID_FILE"
@@ -86,7 +88,7 @@ function isUploadErrorCode(value: unknown): value is UploadPhotoErrorCode {
 }
 
 async function getClientIpHash() {
-    return hashUploadRateKey("ip:" + (getTrustedClientIp(await headers()) ?? "shared"));
+    return hashUploadRateKey("ip:" + (getClientNetwork(await headers()) ?? "shared"));
 }
 
 async function completeCleanupJob(
@@ -98,7 +100,7 @@ async function completeCleanupJob(
     });
 
     if (error) {
-        console.error("Cleanup marker removal failed:", error);
+        logFailure("Cleanup marker removal failed:", error);
 
         return false;
     }
@@ -117,7 +119,7 @@ async function markCleanupFailure(
     });
 
     if (error) {
-        console.error("Failed to record cleanup failure:", error);
+        logFailure("Failed to record cleanup failure:", error);
     }
 }
 
@@ -163,7 +165,7 @@ async function registerCleanupJob(
     });
 
     if (error) {
-        console.error("Cleanup marker creation failed:", error);
+        logFailure("Cleanup marker creation failed:", error);
 
         return false;
     }
@@ -204,7 +206,7 @@ async function runUploadPreflight(
     );
 
     if (error) {
-        console.error("Upload preflight failed:", error);
+        logFailure("Upload preflight failed:", error);
 
         return {
             ok: false,
@@ -260,7 +262,7 @@ async function verifyPhotoCommit(
         .maybeSingle();
 
     if (error) {
-        console.error("Photo commit verification failed:", error);
+        logFailure("Photo commit verification failed:", error);
 
         return "unknown";
     }
@@ -312,7 +314,7 @@ async function finalizeUpload(
     );
 
     if (error) {
-        console.error("Photo finalization failed:", error);
+        logFailure("Photo finalization failed:", error);
 
         return {
             ok: false,
@@ -401,7 +403,7 @@ export async function uploadPhotoAction(
                 return failure("INVALID_EVENT");
             }
 
-            console.error("Upload validation failed:", parsed.error.flatten());
+            logFailure("Upload validation failed:", parsed.error.flatten());
 
             return failure("UNKNOWN");
         }
@@ -416,8 +418,17 @@ export async function uploadPhotoAction(
          * ============================================
          */
         const { data: event } = await supabase.from("events")
-            .select("id").eq("id", eventId).eq("active", true).maybeSingle();
-        if (!event) return failure("INVALID_EVENT");
+            .select("id, weddings(plan, addons)").eq("id", eventId).eq("active", true).maybeSingle();
+        if (!event?.weddings) return failure("INVALID_EVENT");
+
+        /*
+         * Photo upload is a paid-plan feature (see lib/plans.ts). The couple's
+         * own on/off switch is checked separately by the preflight below.
+         */
+        if (!getWeddingEntitlements(event.weddings.plan, event.weddings.addons).photoUpload) {
+            return failure("UPLOAD_DISABLED");
+        }
+
         const preflight = await runUploadPreflight(supabase, eventId, sessionId);
 
         if (!preflight.ok) {
@@ -427,31 +438,6 @@ export async function uploadPhotoAction(
         }
 
         const weddingId = preflight.weddingId;
-
-        /*
-         * ============================================
-         * PLAN ENTITLEMENT
-         * ============================================
-         * `wedding_settings.enable_photo_upload` (checked inside the
-         * begin_guest_photo_upload RPC above) is the couple's own on/off
-         * switch. This is the separate, non-negotiable check: photo
-         * upload is a paid-plan feature (see lib/plans.ts), so even a
-         * wedding with the switch flipped on can't accept uploads if its
-         * plan/addons don't actually include it.
-         */
-        const { data: weddingPlan } = await supabase
-            .from("weddings")
-            .select("plan, addons")
-            .eq("id", weddingId)
-            .maybeSingle();
-
-        if (
-            !getWeddingEntitlements(weddingPlan?.plan, weddingPlan?.addons)
-                .photoUpload
-        ) {
-            return failure("UPLOAD_DISABLED");
-        }
-
 
         /*
          * ============================================
@@ -518,28 +504,14 @@ export async function uploadPhotoAction(
         let deferCleanup = false;
 
         try {
-            const { error: originalError } = await supabase.storage
-                .from("photos")
-                .upload(originalPath, optimizedBuffer, {
-                    contentType: "image/webp",
-                    upsert: false,
-                });
+            const options = { contentType: "image/webp", upsert: false };
+            const [original, thumbnail] = await Promise.all([
+                supabase.storage.from("photos").upload(originalPath, optimizedBuffer, options),
+                supabase.storage.from("thumbnails").upload(thumbnailPath, thumbnailBuffer, options),
+            ]);
 
-            if (originalError) {
-                console.error("Original upload failed:", originalError);
-
-                return failure("STORAGE_ERROR");
-            }
-
-            const { error: thumbnailError } = await supabase.storage
-                .from("thumbnails")
-                .upload(thumbnailPath, thumbnailBuffer, {
-                    contentType: "image/webp",
-                    upsert: false,
-                });
-
-            if (thumbnailError) {
-                console.error("Thumbnail upload failed:", thumbnailError);
+            if (original.error || thumbnail.error) {
+                logFailure("Photo storage failed:", original.error ?? thumbnail.error);
 
                 return failure("STORAGE_ERROR");
             }
@@ -599,21 +571,15 @@ export async function uploadPhotoAction(
              */
             committed = true;
 
-            const markerRemoved = await completeCleanupJob(supabase, photoId);
-
-            if (!markerRemoved) {
-                /*
-                 * Safe to ignore. The stale-job RPC sees that the
-                 * photo exists and removes only the marker later.
-                 */
-                console.warn("Committed photo still has cleanup marker:", photoId);
-            }
-
             /*
-             * Joins the wedding's next email digest instead of sending one
-             * email per photo; the minute worker delivers it.
+             * Both are safe to lose: the stale-job RPC sees that the photo
+             * exists and removes only the marker, and the email joins the
+             * wedding's next digest (sent by the minute worker).
              */
-            await queuePhotoUploadNotification(supabase, weddingId, guestName ?? null);
+            await Promise.all([
+                completeCleanupJob(supabase, photoId),
+                queuePhotoUploadNotification(supabase, weddingId, guestName ?? null),
+            ]);
 
             return {
                 success: true,
@@ -630,7 +596,7 @@ export async function uploadPhotoAction(
             }
         }
     } catch (error) {
-        console.error("Upload action failed:", error);
+        logFailure("Upload action failed:", error);
 
         return failure("UNKNOWN");
     }

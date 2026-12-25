@@ -54,6 +54,7 @@ import { cn, formatDate } from "@/lib/utils";
 import type { ListedPhoto as Photo } from "@/types/database";
 import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
+import { Modal } from "@/components/ui/modal";
 import { getWeddingEntitlements } from "@/lib/plans";
 
 interface AdminDashboardProps {
@@ -98,10 +99,11 @@ type QueuedZipStatusResponse = {
     status: "queued" | "processing" | "ready" | "failed";
     photoCount?: number;
     retryAfterSeconds?: number;
-    downloadUrl?: string;
-    filename?: string;
+    downloads?: ZipPart[];
     errorCode?: string;
 };
+
+type ZipPart = { url: string; photoCount: number; bytes: number };
 
 const PAGE_SIZE = 50;
 const ZIP_POLL_TIMEOUT_MS = 10 * 60 * 1000;
@@ -221,6 +223,11 @@ export function AdminDashboard({
     const [zipLoading, setZipLoading] = useState<"all" | "favourites" | null>(
         null,
     );
+
+    /** Files of an album too large for a single download. */
+    const [zipParts, setZipParts] = useState<ZipPart[]>([]);
+
+    const closeZipParts = useCallback(() => setZipParts([]), []);
 
     const [downloadLoading, setDownloadLoading] = useState<
         Record<string, boolean>
@@ -539,9 +546,8 @@ export function AdminDashboard({
 
             showPhotoMutationSuccess(update);
 
-            startTransition(() => {
-                router.refresh();
-            });
+            // The last visible photo left this filter: bring in the next ones.
+            if (!remainsVisible && photos.length === 1) void handleLoadMore();
         } catch (mutationError) {
             console.error("Photo update error:", mutationError);
 
@@ -652,9 +658,7 @@ export function AdminDashboard({
 
             toast.success(t("notifications.photoDeleted"));
 
-            startTransition(() => {
-                router.refresh();
-            });
+            if (photos.length === 1) void handleLoadMore();
         } catch (deleteError) {
             console.error("Delete photo error:", deleteError);
 
@@ -867,11 +871,17 @@ export function AdminDashboard({
                     throw queueError;
                 }
 
-                if (!ready.downloadUrl) {
+                if (!ready.downloads?.length) {
                     throw new Error("Queued ZIP is ready without a download URL");
                 }
 
-                startUrlDownload(ready.downloadUrl);
+                // Browsers block several downloads at once, so more than one file becomes a list.
+                if (ready.downloads.length > 1) {
+                    setZipParts(ready.downloads);
+                    return;
+                }
+
+                startUrlDownload(ready.downloads[0].url);
 
                 toast.success(t("notifications.zipReady"));
 
@@ -1514,7 +1524,7 @@ export function AdminDashboard({
                 )}
 
                 {/* Empty */}
-                {photos.length === 0 && (
+                {photos.length === 0 && total === 0 && (
                     <div className="rounded-[2rem] border border-border/60 bg-card/70 px-6 py-20 text-center shadow-sm backdrop-blur">
                         <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-secondary">
                             <Images
@@ -1631,6 +1641,44 @@ export function AdminDashboard({
                     onDeleteToken={handleDeleteToken}
                 />
             )}
+            <Modal open={zipParts.length > 0} onClose={closeZipParts}>
+                <h2 className="pr-10 font-serif text-3xl font-light tracking-tight text-foreground">
+                    {t("zipParts.title")}
+                </h2>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">
+                    {t("zipParts.description", {
+                        photos: zipParts.reduce((sum, part) => sum + part.photoCount, 0),
+                        parts: zipParts.length,
+                    })}
+                </p>
+                <ul className="mt-6 max-h-[50vh] divide-y divide-border/60 overflow-y-auto rounded-2xl border border-border/70">
+                    {zipParts.map((part, index) => (
+                        <li key={part.url} className="flex items-center justify-between gap-4 px-4 py-3">
+                            <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground">
+                                    {t("zipParts.file", { number: index + 1 })}
+                                </p>
+                                <p className="mt-0.5 text-xs text-muted-foreground">
+                                    {t("zipParts.details", {
+                                        count: part.photoCount,
+                                        size: Math.max(1, Math.round(part.bytes / 1_000_000)),
+                                    })}
+                                </p>
+                            </div>
+                            <a
+                                href={part.url}
+                                rel="noopener"
+                                className="btn-secondary min-h-11 shrink-0"
+                                aria-label={`${t("download")}: ${t("zipParts.file", { number: index + 1 })}`}
+                            >
+                                <Download className="h-4 w-4" aria-hidden />
+                                {t("download")}
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </Modal>
+
             <ConfirmationModal
                 open={photoToDelete !== null}
                 onOpenChange={(open) => {
@@ -1850,6 +1898,7 @@ function PhotoCard({
             {/* Photo */}
             {thumbnailUrl ? (
                 <Image
+                    unoptimized
                     src={thumbnailUrl}
                     alt={photo.guest_name ?? "Wedding photo"}
                     fill
@@ -1907,6 +1956,7 @@ function PhotoCard({
             {/* Quick actions */}
             <div className="absolute right-3 top-3 flex gap-1.5 opacity-100 transition duration-200 sm:-translate-y-1 sm:opacity-0 sm:group-hover:translate-y-0 sm:group-hover:opacity-100">
                 <QuickActionBtn
+                    label={photo.favourite ? t("unfavourite") : t("favourite")}
                     onClick={(event) => {
                         event.stopPropagation();
 
@@ -1923,6 +1973,7 @@ function PhotoCard({
                 </QuickActionBtn>
 
                 <QuickActionBtn
+                    label={photo.hidden ? t("show") : t("hide")}
                     onClick={(event) => {
                         event.stopPropagation();
 
@@ -1940,6 +1991,7 @@ function PhotoCard({
                 </QuickActionBtn>
 
                 <QuickActionBtn
+                    label={t("deletePermanently")}
                     onClick={(event) => {
                         event.stopPropagation();
 
@@ -1971,12 +2023,14 @@ function PhotoCard({
  */
 function QuickActionBtn({
                             children,
+                            label,
                             onClick,
                             loading,
                             active,
                             danger,
                         }: {
     children: ReactNode;
+    label: string;
     onClick: (event: MouseEvent<HTMLButtonElement>) => void;
     loading?: boolean;
     active?: boolean;
@@ -1985,6 +2039,8 @@ function QuickActionBtn({
     return (
         <button
             type="button"
+            aria-label={label}
+            title={label}
             onClick={onClick}
             disabled={loading}
             className={cn(
@@ -2104,6 +2160,7 @@ function PhotoModal({
                         className="pointer-events-none absolute inset-0 opacity-20"
                     >
                         <Image
+                            unoptimized
                             src={urls.original}
                             alt=""
                             fill
@@ -2145,6 +2202,7 @@ function PhotoModal({
                 <div className="relative flex h-full min-h-screen items-center justify-center px-3 pb-[310px] pt-16 lg:min-h-0 lg:pb-3 lg:pr-3 lg:pt-3">
                     {urls?.original ? (
                         <Image
+                            unoptimized
                             key={photo.id}
                             src={urls.original}
                             alt={photo.guest_name ?? "Wedding photo"}

@@ -1,9 +1,6 @@
-import { redirect } from "next/navigation";
-
 import { getPhotosAction } from "@/actions/admin";
 import { AdminDashboard } from "@/components/admin/dashboard";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
-import { hasCoupleAccess } from "@/lib/couple-access";
+import { requireCouplePage } from "@/lib/couple-page";
 
 export const dynamic = "force-dynamic";
 
@@ -20,21 +17,8 @@ export default async function CoupleWeddingPhotosPage({
                                                           params,
                                                           searchParams,
                                                       }: Props) {
-    const supabase = await createClient();
     const { weddingId } = await params;
-
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    const service = createServiceClient();
-    if (!user || !await hasCoupleAccess(service, user, weddingId)) redirect("/couple/login");
-
-    const { data: wedding } = await service
-        .from("weddings")
-        .select("plan, addons")
-        .eq("id", weddingId)
-        .maybeSingle();
+    const { user, plan, addons } = await requireCouplePage(weddingId);
 
     const { filter } = await searchParams;
 
@@ -58,8 +42,8 @@ export default async function CoupleWeddingPhotosPage({
             error={photoResult.error}
             activeFilter={filter}
             role="couple"
-            plan={wedding?.plan}
-            addons={wedding?.addons}
+            plan={plan}
+            addons={addons}
         />
     );
 }

@@ -4,6 +4,7 @@ import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
 import { getOperator } from "@/lib/operator";
+import { floorPlanTag } from "@/lib/public-seating";
 import type { createServiceClient } from "@/lib/supabase/server";
 import { generateRandomPassword } from "@/lib/generate-password";
 import { getWeddingEntitlements } from "@/lib/plans";
@@ -139,6 +140,7 @@ export async function eraseWedding(weddingId: string, slug: string) {
         p_wedding_id: weddingId, p_actor_id: actor.user.id, p_slug: slug,
     });
     if (error || !data) return { success: false };
+    updateTag(floorPlanTag(weddingId));
     invalidateWedding(slug);
     return { success: true };
 }

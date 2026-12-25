@@ -1,47 +1,23 @@
 import {Armchair, ArrowRight, Camera, Heart, Images, LayoutDashboard, Plus, Users,} from 'lucide-react'
 import {getTranslations} from 'next-intl/server'
 
-import {getAdminDashboardStats} from '@/actions/admin'
 import {CreateWeddingModalTrigger} from '@/components/admin/create-wedding-modal-trigger'
 import {Link} from '@/lib/navigation'
-import {createClient} from '@/lib/supabase/server'
+import {loadAdminStats} from '@/lib/admin-stats'
+import {requireOperatorPage} from '@/lib/operator-page'
 
-export default async function AdminDashboardPage() {
-    const [
-        stats,
-        t,
-    ] = await Promise.all([
-        getAdminDashboardStats(),
-        getTranslations(
-            'dashboard'
-        ),
+export default async function AdminDashboardPage({params}: { params: Promise<{ locale: string }> }) {
+    const {user, service} = await requireOperatorPage((await params).locale)
+    const [stats, t] = await Promise.all([
+        loadAdminStats(service),
+        getTranslations('dashboard'),
     ])
-
-    /*
-     * We need the email for
-     * CreateWeddingForm.
-     *
-     * Authentication itself is already
-     * handled by AdminLayout.
-     */
-    const supabase =
-        await createClient()
-
-    const {
-        data: {user},
-    } =
-        await supabase.auth.getUser()
-
-    const adminEmail =
-        user?.email ?? ''
+    const adminEmail = user.email ?? ''
 
     /*
      * EMPTY STATE
      */
-    if (
-        !stats ||
-        stats.weddings.length === 0
-    ) {
+    if (stats.totalWeddings === 0) {
         return (
             <main
                 className="relative z-10 mx-auto flex min-h-[calc(100vh-4rem)] max-w-7xl items-center justify-center px-4 py-12 sm:px-6">
@@ -159,8 +135,7 @@ export default async function AdminDashboardPage() {
                 <StatCard
                     icon={Heart}
                     value={
-                        stats.weddings
-                            .length
+                        stats.totalWeddings
                     }
                     label={t(
                         'activeWeddings'
@@ -290,11 +265,7 @@ export default async function AdminDashboardPage() {
                     <div
                         className="overflow-hidden rounded-[2rem] border border-border/70 bg-card/80 shadow-sm backdrop-blur">
                         <div className="divide-y divide-border/60">
-                            {stats.weddings
-                                .slice(
-                                    0,
-                                    5
-                                )
+                            {stats.recentWeddings
                                 .map(
                                     (
                                         wedding,
@@ -504,9 +475,7 @@ export default async function AdminDashboardPage() {
                                     'activeWeddings'
                                 )}
                                 value={
-                                    stats
-                                        .weddings
-                                        .length
+                                    stats.totalWeddings
                                 }
                             />
 

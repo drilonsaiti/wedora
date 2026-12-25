@@ -4,35 +4,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { AdminLoginForm } from "@/components/admin/login-form";
 import { AuthPageToolbar } from "@/components/auth/auth-page-toolbar";
 import { redirect } from "@/lib/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { getOperator } from "@/lib/operator";
 
 export default async function AdminLoginPage() {
-    const supabase = await createClient();
-
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    const locale = await getLocale();
-
-    /*
-     * Already logged in:
-     * verify that the account is an admin.
-     */
-    if (user) {
-        const { data: admin } = await supabase
-            .from("admins")
-            .select("id")
-            .eq("id", user.id)
-            .single();
-
-        if (admin) {
-            redirect({
-                href: "/admin/dashboard",
-                locale,
-            });
-        }
-    }
+    // Already signed in as an operator: skip the form.
+    if (await getOperator()) redirect({ href: "/admin/dashboard", locale: await getLocale() });
 
     const t = await getTranslations("auth");
 

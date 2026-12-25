@@ -215,6 +215,12 @@
       "galleryLinksLoadFailed": "Galerielinks konnten nicht geladen werden.",
       "retry": "Erneut versuchen",
       "copyingLink": "Link wird kopiert…",
+      "zipParts": {
+        "title": "Deine Fotos sind bereit",
+        "description": "{photos} Fotos in {parts} Dateien. Lade jede Datei herunter. Die Links funktionieren eine Stunde lang.",
+        "file": "Datei {number}",
+        "details": "{count, plural, one {# Foto} other {# Fotos}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Foto gelöscht",
         "galleryLinkDeleted": "Galerielink gelöscht",

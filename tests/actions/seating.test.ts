@@ -14,9 +14,12 @@ vi.mock("next/navigation", () => ({
     }),
 }));
 
+vi.mock("@/lib/operator", () => ({ getSession: vi.fn() }));
+
 vi.mock("next/cache", () => ({
     revalidatePath: vi.fn(),
     revalidateTag: vi.fn(),
+    updateTag: vi.fn(),
     unstable_cache: vi.fn((fn: (...args: unknown[]) => unknown) => fn),
 }));
 
@@ -25,103 +28,50 @@ import {
     deleteTable,
     updateTable,
 } from "@/actions/seating";
-import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { getSession } from "@/lib/operator";
+import { createServiceClient } from "@/lib/supabase/server";
 
 /*
  * ============================================================
- * MOCK SUPABASE CLIENTS
+ * ACCESS AND PLAN CHECKS
  * ============================================================
  *
- * bulkImportGuestsAction() goes through requireWeddingAccess(), which:
- *   1. requireActor(): createClient().auth.getUser(), then
- *      createServiceClient().from('admins').select('id').eq('id', ...).maybeSingle()
- *   2. createServiceClient().from('weddings').select('id, owner_user_id')
- *      .eq('id', weddingId)[.eq('owner_user_id', user.id) if owner].maybeSingle()
- * before finally doing createServiceClient().from('guests').insert(rows).
- * This fakes exactly that surface.
+ * Every action asks getSession() who is calling and looks the wedding up in
+ * the same step. These tests fake both and record what reaches the database.
  */
 type MockResult<T> = { data: T | null; error: { message: string } | null };
 
-function makeServiceClient(options: {
-    admin?: MockResult<{ id: string }>;
-    wedding?: MockResult<{ id: string; owner_user_id: string | null }>;
-    insertError?: { message: string } | null;
-    guestCount?: number;
-}) {
-    const adminResult = options.admin ?? { data: null, error: null };
-    const weddingResult = options.wedding ?? {
-        data: {
-            id: "wedding-1",
-            owner_user_id: null,
-            // Basic plan's 150-guest limit comfortably covers these
-            // tests -- getRemainingGuestCapacity() (actions/seating.ts)
-            // resolves entitlements from these columns.
-            plan: "basic",
-            addons: [],
-        },
-        error: null,
-    };
-    const insertError = options.insertError ?? null;
-    const guestCount = options.guestCount ?? 0;
-
-    return {
-        rpc: async (_name: string, args: { p_rows: unknown[] }) => ({ data: args.p_rows.length, error: options.insertError ?? null }),
-        from: (table: string) => {
-            if (table === "admins") {
-                return {
-                    select: () => ({
-                        eq: () => ({
-                            maybeSingle: async () => adminResult,
-                        }),
-                    }),
-                };
-            }
-
-            if (table === "weddings") {
-                return {
-                    select: () => ({
-                        eq: () => ({
-                            eq: () => ({
-                                maybeSingle: async () => weddingResult,
-                            }),
-                            maybeSingle: async () => weddingResult,
-                        }),
-                    }),
-                };
-            }
-
-            if (table === "guests") {
-                return {
-                    insert: async (rows: unknown[]) => ({
-                        data: insertError ? null : rows,
-                        error: insertError,
-                    }),
-                    // getRemainingGuestCapacity()'s count query:
-                    // .from('guests').select('id', {count:'exact', head:true}).eq(...)
-                    select: () => ({
-                        eq: async () => ({
-                            count: guestCount,
-                            error: null,
-                        }),
-                    }),
-                };
-            }
-
-            throw new Error(`Unexpected table in mock: ${table}`);
-        },
-    };
+function signIn(isOperator: boolean) {
+    const service = createServiceClient();
+    vi.mocked(getSession).mockResolvedValue(
+        { user: { id: "user-1" }, service, isOperator } as unknown as Awaited<ReturnType<typeof getSession>>,
+    );
 }
 
-function makeAuthClient(userId: string | null) {
-    return {
-        auth: {
-            getUser: async () => ({
-                data: {
-                    user: userId ? { id: userId, app_metadata: {} } : null,
-                },
+function mockDatabase(options: { plan?: string; wedding?: null; rpcError?: { message: string } } = {}) {
+    const plan = { plan: options.plan ?? "basic", addons: [] };
+    const changes: string[] = [];
+    const service = {
+        rpc: vi.fn(async (name: string, args: { p_rows?: unknown[] }) => {
+            changes.push(name);
+            return options.rpcError ? { data: null, error: options.rpcError } : { data: args.p_rows?.length ?? null, error: null };
+        }),
+        from: (table: string) => ({
+            select: () => ({
+                eq: () => ({
+                    maybeSingle: async () => ({
+                        data: options.wedding === null ? null
+                            : table === "weddings" ? { id: "wedding-1", ...plan }
+                                : { wedding_id: "wedding-1", weddings: plan },
+                        error: null,
+                    }),
+                }),
             }),
-        },
+            delete: () => ({ eq: () => ({ eq: async () => { changes.push(`delete ${table}`); return { error: null }; } }) }),
+        }),
     };
+    vi.mocked(createServiceClient).mockReturnValue(service as unknown as ReturnType<typeof createServiceClient>);
+    return changes;
 }
 
 beforeEach(() => {
@@ -130,16 +80,8 @@ beforeEach(() => {
 
 describe("bulkImportGuestsAction", () => {
     it("imports valid rows, skips blank/invalid rows and reports both counts", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("admin-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeServiceClient({
-                admin: { data: { id: "admin-1" }, error: null },
-            }) as unknown as ReturnType<typeof createServiceClient>,
-        );
+        mockDatabase();
+        signIn(true);
 
         const result = await bulkImportGuestsAction("wedding-1", [
             { firstName: "Jane", lastName: "Doe" },
@@ -147,205 +89,66 @@ describe("bulkImportGuestsAction", () => {
             { firstName: "John", lastName: "Smith" },
         ]);
 
-        expect(result.imported).toBe(2);
-        expect(result.skipped).toBe(1);
-        expect(result.errors).toEqual([]);
+        expect(result).toEqual({ imported: 2, skipped: 1, errors: [] });
     });
 
     it("rejects a batch larger than the max allowed size", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("admin-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeServiceClient({
-                admin: { data: { id: "admin-1" }, error: null },
-            }) as unknown as ReturnType<typeof createServiceClient>,
-        );
+        mockDatabase();
+        signIn(true);
+        const tooMany = Array.from({ length: 501 }, (_, i) => ({ firstName: `Guest${i}`, lastName: "Test" }));
 
-        const tooMany = Array.from({ length: 501 }, (_, i) => ({
-            firstName: `Guest${i}`,
-            lastName: "Test",
-        }));
-
-        await expect(bulkImportGuestsAction("wedding-1", tooMany)).rejects.toThrow(
-            /500/,
-        );
-    });
-
-    it("denies an owner importing into a wedding they do not own", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("owner-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeServiceClient({
-                admin: { data: null, error: null },
-                wedding: { data: null, error: null },
-            }) as unknown as ReturnType<typeof createServiceClient>,
-        );
-
-        await expect(
-            bulkImportGuestsAction("wedding-1", [
-                { firstName: "Jane", lastName: "Doe" },
-            ]),
-        ).rejects.toThrow();
+        await expect(bulkImportGuestsAction("wedding-1", tooMany)).rejects.toThrow(/500/);
     });
 
     it("surfaces a database insert error rather than reporting a false success", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("admin-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeServiceClient({
-                admin: { data: { id: "admin-1" }, error: null },
-                insertError: { message: "insert failed" },
-            }) as unknown as ReturnType<typeof createServiceClient>,
-        );
+        mockDatabase({ rpcError: { message: "insert failed" } });
+        signIn(true);
 
-        await expect(
-            bulkImportGuestsAction("wedding-1", [
-                { firstName: "Jane", lastName: "Doe" },
-            ]),
-        ).rejects.toThrow("Unable to import guests");
+        await expect(bulkImportGuestsAction("wedding-1", [{ firstName: "Jane", lastName: "Doe" }]))
+            .rejects.toThrow("Unable to import guests");
+    });
+});
+
+describe("who may change seating", () => {
+    const attempts = () => [
+        bulkImportGuestsAction("wedding-1", [{ firstName: "Jane", lastName: "Doe" }]),
+        updateTable("table-1", { number: 1, seats: 4, shape: "round" }),
+        deleteTable("table-1"),
+    ];
+
+    it("refuses signed-in accounts that are not operators, including whoever created the wedding", async () => {
+        const changes = mockDatabase({ plan: "unlimited" });
+        signIn(false);
+        for (const attempt of attempts()) await expect(attempt).rejects.toThrow("REDIRECT");
+        expect(changes).toEqual([]);
+    });
+
+    it("refuses visitors without a session", async () => {
+        const changes = mockDatabase({ plan: "unlimited" });
+        vi.mocked(getSession).mockResolvedValue(null);
+        for (const attempt of attempts()) await expect(attempt).rejects.toThrow("REDIRECT");
+        expect(changes).toEqual([]);
     });
 });
 
 /*
- * ============================================================
- * updateTable / deleteTable -- table-arrangement entitlement
- * ============================================================
- *
- * addTable()/createVenueElement() were the only table-arrangement call
- * sites ever gated on entitlements.tableArrangement; a wedding downgraded
- * off a plan that includes it kept full access to redesign tables it
- * already had. updateTable() (and its siblings: updateTablePosition(),
- * updateVenueElementPosition(), assignGuestToTable()/assignGuestToSeat()
- * when actually assigning) now check it too -- deleteTable() and
- * deleteVenueElement() deliberately don't, matching how guest-limit
- * downgrades work elsewhere (shrinking down to fit stays allowed, only
- * growing/rearranging beyond the plan is not). This exercises the
- * representative pair (one blocked, one not) rather than all five sites,
- * since they all share the same getEntitlementsForWedding() check.
+ * A wedding downgraded off a plan with table arrangement can still remove
+ * tables to fit, but not redesign them.
  */
 describe("updateTable / deleteTable (table-arrangement entitlement)", () => {
-    function makeTableServiceClient(options: {
-        admin?: MockResult<{ id: string }>;
-        wedding?: MockResult<{
-            id: string;
-            owner_user_id: string | null;
-            plan: string;
-            addons: string[];
-        }>;
-        table?: MockResult<{ wedding_id: string }>;
-    }) {
-        const adminResult = options.admin ?? {
-            data: { id: "admin-1" },
-            error: null,
-        };
-        const weddingResult = options.wedding ?? {
-            data: {
-                id: "wedding-1",
-                owner_user_id: null,
-                plan: "basic",
-                addons: [],
-            },
-            error: null,
-        };
-        const tableResult = options.table ?? {
-            data: { wedding_id: "wedding-1" },
-            error: null,
-        };
-
-        return {
-            from: (table: string) => {
-                if (table === "admins") {
-                    return {
-                        select: () => ({
-                            eq: () => ({
-                                maybeSingle: async () => adminResult,
-                            }),
-                        }),
-                    };
-                }
-
-                if (table === "weddings") {
-                    return {
-                        select: () => ({
-                            eq: () => ({
-                                eq: () => ({
-                                    maybeSingle: async () => weddingResult,
-                                }),
-                                maybeSingle: async () => weddingResult,
-                            }),
-                        }),
-                    };
-                }
-
-                if (table === "tables") {
-                    return {
-                        // requireTableAccess()'s lookup:
-                        // .select('wedding_id').eq('id', id).maybeSingle()
-                        select: () => ({
-                            eq: () => ({
-                                maybeSingle: async () => tableResult,
-                            }),
-                        }),
-                        // deleteTable()'s mutation:
-                        // .delete().eq('id', id).eq('wedding_id', weddingId)
-                        delete: () => ({
-                            eq: () => ({
-                                eq: async () => ({ error: null }),
-                            }),
-                        }),
-                    };
-                }
-
-                throw new Error(`Unexpected table in mock: ${table}`);
-            },
-        };
-    }
-
-    const validFormData = {
-        number: 1,
-        seats: 4,
-        shape: "round" as const,
-    };
-
     it("rejects redesigning an existing table when the wedding's current plan doesn't include table arrangement", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("admin-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeTableServiceClient({}) as unknown as ReturnType<
-                typeof createServiceClient
-            >,
-        );
-
-        await expect(updateTable("table-1", validFormData)).rejects.toThrow(
-            "Table arrangement is not included",
-        );
+        const changes = mockDatabase();
+        signIn(true);
+        await expect(updateTable("table-1", { number: 1, seats: 4, shape: "round" }))
+            .rejects.toThrow("Table arrangement is not included");
+        expect(changes).toEqual([]);
     });
 
-    it("still allows deleting an existing table on a plan without table arrangement (shrinking down to fit is always allowed)", async () => {
-        vi.mocked(createClient).mockResolvedValue(
-            makeAuthClient("admin-1") as unknown as Awaited<
-                ReturnType<typeof createClient>
-            >,
-        );
-        vi.mocked(createServiceClient).mockReturnValue(
-            makeTableServiceClient({}) as unknown as ReturnType<
-                typeof createServiceClient
-            >,
-        );
-
+    it("still allows deleting a table on that plan", async () => {
+        const changes = mockDatabase();
+        signIn(true);
         await expect(deleteTable("table-1")).resolves.toBeUndefined();
+        expect(changes).toEqual(["delete tables"]);
     });
 });
 
@@ -355,7 +158,7 @@ describe("updateTable / deleteTable (table-arrangement entitlement)", () => {
  * ============================================================
  *
  * Unlike bulkImportGuestsAction, this is the PUBLIC personal-link path:
- * it never calls requireActor()/createClient() at all, and goes
+ * it never asks for a session at all, and goes
  * straight through createServiceClient() after re-checking
  * wedding_settings.enable_find_seat for the resolved wedding. This
  * fakes just that surface:

@@ -13,7 +13,7 @@ import {
 } from "recharts";
 
 import { cn } from "@/lib/utils";
-import type { RsvpTrendPoint } from "@/actions/seating";
+import type { RsvpTrendPoint } from "@/lib/rsvp-trend";
 
 interface RsvpTrendChartProps {
     data: RsvpTrendPoint[];

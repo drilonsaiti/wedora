@@ -1,14 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
-    buildEmailRateLimitKey,
-    buildIpRateLimitKey,
     getLoginRateLimitSecret,
     hashLoginRateLimitKey,
     normalizeLoginEmail,
 } from '@/lib/login-rate-limit'
 
-import { getTrustedClientIp } from '@/lib/request-rate-limit'
+import { getClientNetwork } from '@/lib/request-rate-limit'
 
 describe('normalizeLoginEmail', () => {
     it('lowercases and trims', () => {
@@ -36,44 +34,6 @@ describe('hashLoginRateLimitKey', () => {
     })
 })
 
-describe('buildEmailRateLimitKey', () => {
-    const secret = 'test-secret'
-
-    it('is case/whitespace-insensitive on the email (same account, same bucket)', () => {
-        expect(buildEmailRateLimitKey('admin', 'Sara@Example.com', secret)).toBe(
-            buildEmailRateLimitKey('admin', ' sara@example.com ', secret)
-        )
-    })
-
-    it('keeps the admin and couple buckets separate for the same email', () => {
-        expect(buildEmailRateLimitKey('admin', 'sara@example.com', secret)).not.toBe(
-            buildEmailRateLimitKey('couple', 'sara@example.com', secret)
-        )
-    })
-
-    it('keeps different emails in different buckets', () => {
-        expect(buildEmailRateLimitKey('admin', 'sara@example.com', secret)).not.toBe(
-            buildEmailRateLimitKey('admin', 'drilon@example.com', secret)
-        )
-    })
-})
-
-describe('buildIpRateLimitKey', () => {
-    const secret = 'test-secret'
-
-    it('keeps the admin and couple IP buckets separate', () => {
-        expect(buildIpRateLimitKey('admin', '1.2.3.4', secret)).not.toBe(
-            buildIpRateLimitKey('couple', '1.2.3.4', secret)
-        )
-    })
-
-    it('keeps different IPs in different buckets', () => {
-        expect(buildIpRateLimitKey('admin', '1.2.3.4', secret)).not.toBe(
-            buildIpRateLimitKey('admin', '5.6.7.8', secret)
-        )
-    })
-})
-
 function makeHeaders(values: Record<string, string>) {
     const lower = Object.fromEntries(
         Object.entries(values).map(([key, value]) => [key.toLowerCase(), value])
@@ -89,7 +49,7 @@ describe("trusted IP", () => {
 
     it("uses the Vercel-provided address", () => {
         vi.stubEnv("VERCEL", "1");
-        expect(getTrustedClientIp(makeHeaders({
+        expect(getClientNetwork(makeHeaders({
             "x-vercel-forwarded-for": "198.51.100.30", "x-forwarded-for": "198.51.100.31",
         }))).toBe("198.51.100.30");
     });
@@ -97,9 +57,21 @@ describe("trusted IP", () => {
     it("only accepts the configured self-hosted proxy header and a single address", () => {
         vi.stubEnv("VERCEL", "");
         vi.stubEnv("TRUSTED_CLIENT_IP_HEADER", "x-trusted-ip");
-        expect(getTrustedClientIp(makeHeaders({ "x-forwarded-for": "203.0.113.12" }))).toBeNull();
-        expect(getTrustedClientIp(makeHeaders({ "x-trusted-ip": "203.0.113.12, 192.0.2.1" }))).toBeNull();
-        expect(getTrustedClientIp(makeHeaders({ "x-trusted-ip": "2001:db8::10" }))).toBe("2001:db8::10");
+        expect(getClientNetwork(makeHeaders({ "x-forwarded-for": "203.0.113.12" }))).toBeNull();
+        expect(getClientNetwork(makeHeaders({ "x-trusted-ip": "203.0.113.12, 192.0.2.1" }))).toBeNull();
+        expect(getClientNetwork(makeHeaders({ "x-trusted-ip": "not-an-address" }))).toBeNull();
+    });
+
+    it("counts IPv6 per network, so rotating addresses inside it does not help", () => {
+        vi.stubEnv("VERCEL", "1");
+        const network = (address: string) => getClientNetwork(makeHeaders({ "x-vercel-forwarded-for": address }));
+        expect(network("2001:db8:1:2::1")).toBe("2001:db8:1:2::/64");
+        expect(network("2001:0DB8:0001:0002:ffff:abcd:0:9")).toBe("2001:db8:1:2::/64");
+        expect(network("2001:db8::10")).toBe("2001:db8:0:0::/64");
+        expect(network("2001:db8:1:3::1")).toBe("2001:db8:1:3::/64");
+        expect(network("::1")).toBe("0:0:0:0::/64");
+        expect(network("::ffff:203.0.113.7")).toBe("203.0.113.7");
+        expect(network("fe80::1%eth0")).toBeNull();
     });
 });
 

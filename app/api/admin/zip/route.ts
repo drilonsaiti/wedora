@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
-import { authorizePhotoZipWedding, getPhotoZipActor, PhotoZipHttpError } from "@/lib/photo-zip-auth";
+import { authorizePhotoZipWedding, PhotoZipHttpError } from "@/lib/photo-zip-auth";
 import { exportPhotoQuery, photoArchive } from "@/lib/photo-zip";
 
 export const runtime = "nodejs";
@@ -22,7 +22,7 @@ async function handle(request: NextRequest) {
 
     try {
         const { weddingId, filter } = parsed.data;
-        const { service, user } = await authorizePhotoZipWedding(await getPhotoZipActor(), weddingId);
+        const { service, user } = await authorizePhotoZipWedding(weddingId);
         const { data, error, count } = await exportPhotoQuery(service, weddingId, filter, true).limit(maxSyncPhotos + 1);
         if (error || !data) throw new PhotoZipHttpError(500, "PHOTO_QUERY_FAILED", "Unable to load photos");
         if (!data.length) throw new PhotoZipHttpError(404, "NO_PHOTOS", "No photos found");

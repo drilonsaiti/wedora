@@ -3,27 +3,58 @@ import "server-only";
 import type { createServiceClient } from "@/lib/supabase/server";
 
 type Service = ReturnType<typeof createServiceClient>;
+type Deletion = { bucket: string; object_path: string; attempts: number };
+
+const QUEUE_LIMIT = 500;
+const CHUNK_SIZE = 50;
+
+/*
+ * Removes files of one bucket and clears their queue entries: two requests
+ * per chunk instead of two per file. A failed chunk stays queued.
+ */
+async function removeChunk(service: Service, bucket: string, jobs: Deletion[]) {
+    const paths = jobs.map((job) => job.object_path);
+    const rows = () => service.from("storage_deletions");
+
+    const { error: storageError } = await service.storage.from(bucket).remove(paths);
+    if (storageError) {
+        const attempts = Math.max(...jobs.map((job) => job.attempts));
+        const retryAt = new Date(Date.now() + Math.min(3600, 30 * 2 ** Math.min(attempts, 7)) * 1000);
+        const { error } = await rows().update({ attempts: attempts + 1, retry_at: retryAt.toISOString() })
+            .eq("bucket", bucket).in("object_path", paths);
+        if (error) console.error("Unable to reschedule storage deletion", error.code);
+        return 0;
+    }
+
+    const { error } = await rows().delete().eq("bucket", bucket).in("object_path", paths);
+    return error ? 0 : paths.length;
+}
 
 export async function drainStorageDeletions(service: Service) {
-    const { data, error } = await service.from("storage_deletions").select("*")
-        .lte("retry_at", new Date().toISOString()).order("retry_at").limit(80);
+    const { data, error } = await service.from("storage_deletions").select("bucket, object_path, attempts")
+        .lte("retry_at", new Date().toISOString()).order("retry_at").limit(QUEUE_LIMIT);
     if (error) throw new Error("Unable to read storage deletion queue");
-    let removed = 0;
-    for (const job of data ?? []) {
-        const { error: storageError } = await service.storage.from(job.bucket).remove([job.object_path]);
-        const row = () => service.from("storage_deletions");
-        if (storageError) {
-            const retryAt = new Date(Date.now() + Math.min(3600, 30 * 2 ** Math.min(job.attempts, 7)) * 1000);
-            const { error: retryError } = await row()
-                .update({ attempts: job.attempts + 1, retry_at: retryAt.toISOString() })
-                .eq("bucket", job.bucket).eq("object_path", job.object_path);
-            if (retryError) console.error("Unable to reschedule storage deletion", retryError.code);
-            continue;
+
+    const removed = await Promise.all(["photos", "thumbnails", "photo-exports"].map(async (bucket) => {
+        const jobs = (data ?? []).filter((job) => job.bucket === bucket);
+        let count = 0;
+        for (let start = 0; start < jobs.length; start += CHUNK_SIZE) {
+            count += await removeChunk(service, bucket, jobs.slice(start, start + CHUNK_SIZE));
         }
-        const { error: deleteError } = await row().delete().eq("bucket", job.bucket).eq("object_path", job.object_path);
-        if (!deleteError) removed++;
-    }
-    return removed;
+        return count;
+    }));
+    return removed.reduce((sum, count) => sum + count, 0);
+}
+
+/*
+ * Removes the files of one photo that was just deleted. Everything else in
+ * the queue is left to the minute worker, so nobody waits for it.
+ */
+export async function removePhotoFiles(service: Service, photo: { original_path: string; thumbnail_path: string }) {
+    await Promise.all([
+        removeChunk(service, "photos", [{ bucket: "photos", object_path: photo.original_path, attempts: 0 }]),
+        removeChunk(service, "thumbnails", [{ bucket: "thumbnails", object_path: photo.thumbnail_path, attempts: 0 }]),
+    ]);
 }
 
 export async function drainAbandonedUploads(service: Service) {

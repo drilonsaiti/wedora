@@ -2,13 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/headers", () => ({ headers: vi.fn(), cookies: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createServiceClient: vi.fn(() => ({})) }));
-vi.mock("@/lib/request-rate-limit", () => ({ consumeRequestBudget: vi.fn(), getTrustedClientIp: vi.fn() }));
+vi.mock("@/lib/request-rate-limit", () => ({ consumeRequestBudget: vi.fn(), getClientNetwork: vi.fn() }));
 vi.mock("@/lib/upload-session", () => ({ readUploadSession: vi.fn(), uploadCookie: "wedora_upload" }));
 vi.mock("@/lib/public-seating", () => ({ lookupPublicSeat: vi.fn() }));
 
 import { cookies, headers } from "next/headers";
 import { findPublicSeat } from "@/actions/public-seating";
-import { consumeRequestBudget, getTrustedClientIp } from "@/lib/request-rate-limit";
+import { consumeRequestBudget, getClientNetwork } from "@/lib/request-rate-limit";
 import { readUploadSession } from "@/lib/upload-session";
 import { lookupPublicSeat } from "@/lib/public-seating";
 
@@ -18,7 +18,7 @@ beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(headers).mockResolvedValue(new Headers() as never);
     vi.mocked(cookies).mockResolvedValue({ get: () => ({ value: "cookie" }) } as never);
-    vi.mocked(getTrustedClientIp).mockReturnValue("198.51.100.7");
+    vi.mocked(getClientNetwork).mockReturnValue("198.51.100.7");
     vi.mocked(readUploadSession).mockReturnValue("session-1");
     vi.mocked(consumeRequestBudget).mockResolvedValue(0);
 });
@@ -41,7 +41,7 @@ describe("findPublicSeat", () => {
     });
 
     it("still caps lookups per wedding without a session or trusted address", async () => {
-        vi.mocked(getTrustedClientIp).mockReturnValue(null);
+        vi.mocked(getClientNetwork).mockReturnValue(null);
         vi.mocked(readUploadSession).mockReturnValue(null);
         vi.mocked(lookupPublicSeat).mockResolvedValue(null);
         await findPublicSeat(weddingId, "Ana Lee");

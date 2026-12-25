@@ -1,31 +1,12 @@
-import {redirect} from 'next/navigation'
-import {createClient} from '@/lib/supabase/server'
+import { redirect } from "next/navigation";
 
-export const dynamic = 'force-dynamic'
+import { requireOperatorPage } from "@/lib/operator-page";
 
-export default async function AdminPhotosPage() {
-    const supabase = await createClient()
+export const dynamic = "force-dynamic";
 
-    const {data: {user}} = await supabase.auth.getUser()
-    if (!user) redirect('/admin/login')
-
-    const {data: admin} = await supabase
-        .from('admins')
-        .select('id')
-        .eq('id', user.id)
-        .single()
-
-    if (!admin) redirect('/admin/login')
-
-    // Redirect legacy route to the new paths
-    const {data: weddings} = await supabase
-        .from('weddings')
-        .select('id')
-        .eq('owner_user_id', user.id)
-
-    if (weddings && weddings.length === 1) {
-        redirect(`/admin/weddings/${weddings[0].id}/photos`)
-    }
-
-    redirect('/admin/weddings')
+/** Old address: goes to the operator's only wedding, or to the list. */
+export default async function LegacyRedirectPage({ params }: { params: Promise<{ locale: string }> }) {
+    const { user, service } = await requireOperatorPage((await params).locale);
+    const { data: weddings } = await service.from("weddings").select("id").eq("owner_user_id", user.id).limit(2);
+    redirect(weddings?.length === 1 ? `/admin/weddings/${weddings[0].id}/photos` : "/admin/weddings");
 }

@@ -1,31 +1,16 @@
 import {LogOut, MonitorCog, Settings2, ShieldCheck, UserRound,} from 'lucide-react'
 import {getTranslations} from 'next-intl/server'
-import {redirect} from 'next/navigation'
 
 import {ThemeToggle} from '@/components/theme-toggle'
-import {createClient} from '@/lib/supabase/server'
+import {requireOperatorPage} from '@/lib/operator-page'
 
-export default async function AdminSettingsPage() {
+export default async function AdminSettingsPage({params}: { params: Promise<{ locale: string }> }) {
     const t =
         await getTranslations(
             'adminSettings'
         )
 
-    const supabase =
-        await createClient()
-
-    const {
-        data: {
-            user,
-        },
-    } =
-        await supabase.auth.getUser()
-
-    if (!user) {
-        redirect(
-            '/admin/login'
-        )
-    }
+    const {user} = await requireOperatorPage((await params).locale)
 
     const email =
         user.email ??

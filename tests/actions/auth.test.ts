@@ -5,8 +5,13 @@ vi.mock('@/lib/supabase/server', () => ({
     createServiceClient: vi.fn(),
 }))
 
+const cookieJar = new Map<string, string>()
 vi.mock('next/headers', () => ({
     headers: vi.fn(),
+    cookies: vi.fn(async () => ({
+        get: (name: string) => cookieJar.has(name) ? { name, value: cookieJar.get(name) } : undefined,
+        set: (name: string, value: string) => cookieJar.set(name, value),
+    })),
 }))
 
 import { loginAdmin, loginCouple } from '@/actions/auth'
@@ -98,6 +103,7 @@ const originalSecret = process.env.LOGIN_RATE_LIMIT_SECRET
 
 beforeEach(() => {
     vi.clearAllMocks()
+    cookieJar.clear()
     vi.stubEnv('LOGIN_RATE_LIMIT_SECRET', 'review-test-secret')
     vi.stubEnv('VERCEL', '1')
     vi.mocked(headers).mockResolvedValue(
@@ -222,6 +228,39 @@ describe('loginAdmin', () => {
         expect(authClient.auth.signInWithPassword).not.toHaveBeenCalled()
         expect(service.rpc).toHaveBeenCalledTimes(1)
         expect(service.rpc).toHaveBeenCalledWith('consume_login_rate_bucket', expect.objectContaining({ p_limit: 10 }))
+    })
+
+    it('caps guesses per account across networks, unless this browser has signed in before', async () => {
+        const scopes: string[] = []
+        const service = makeServiceClient({ admin: { data: { id: ADMIN_USER.id }, error: null } })
+        service.rpc.mockImplementation((async (_name: string, args: { p_key_hash: string; p_limit: number }) => {
+            scopes.push(`${args.p_limit}:${args.p_key_hash}`)
+            return { data: 0, error: null }
+        }) as never)
+        vi.mocked(createServiceClient).mockReturnValue(service as unknown as ReturnType<typeof createServiceClient>)
+        vi.mocked(createClient).mockResolvedValue(
+            makeAuthClient({ signIn: { data: { user: ADMIN_USER }, error: null } }) as unknown as Awaited<ReturnType<typeof createClient>>
+        )
+        const from = (address: string) => vi.mocked(headers).mockResolvedValue(
+            makeHeaders({ 'x-vercel-forwarded-for': address }) as unknown as Awaited<ReturnType<typeof headers>>
+        )
+        const accountScope = async (address: string) => {
+            from(address)
+            scopes.length = 0
+            await loginAdmin('admin@example.com', 'password')
+            return scopes.at(-1)
+        }
+
+        const first = await accountScope('198.51.100.20')
+        expect(first).toMatch(/^30:/)
+        expect([...cookieJar.keys()]).toEqual(['wedora_device_admin'])
+
+        const known = await accountScope('198.51.100.21')
+        expect(known).toMatch(/^10:/)
+        expect(known).not.toBe(first)
+
+        cookieJar.set('wedora_device_admin', '4102444800.' + 'a'.repeat(64))
+        expect(await accountScope('198.51.100.22')).toBe(first)
     })
 
     it('fails closed (denies) when the rate-limit RPC itself errors, rather than letting the attempt through', async () => {

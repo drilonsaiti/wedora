@@ -5,6 +5,8 @@ import { hasCanonicalPhotoPaths } from "@/lib/photo-paths";
 import type { createServiceClient } from "@/lib/supabase/server";
 
 export const exportPhotoFields = "id, event_id, original_path, thumbnail_path, guest_name, file_size";
+const DOWNLOADS_AT_ONCE = 6;
+
 type Service = ReturnType<typeof createServiceClient>;
 export type ExportPhoto = {
     id: string;
@@ -27,10 +29,22 @@ export function exportPhotoQuery(service: Service, weddingId: string, filter: "a
     return filter === "favourites" ? query.eq("favourite", true) : query;
 }
 
+async function downloadPhoto(service: Service, photo: ExportPhoto) {
+    if (!hasCanonicalPhotoPaths(photo)) throw new Error("Invalid photo reference");
+    const { data: file, error } = await service.storage.from("photos").download(photo.original_path);
+    if (error || !file || file.size > 10 * 1024 * 1024) throw new Error("Unable to read a photo");
+    return new Uint8Array(await file.arrayBuffer());
+}
+
+/*
+ * Streams a ZIP of the given photos in order. A few photos are fetched
+ * ahead, so the archive does not wait for one download after the other.
+ * `firstIndex` continues the file numbering of an earlier part.
+ */
 export async function* photoArchive(
-    service: Service, photos: AsyncIterable<ExportPhoto> | Iterable<ExportPhoto>, maxBytes: number,
-    signal?: AbortSignal,
+    service: Service, photos: ExportPhoto[], maxBytes: number, signal?: AbortSignal, firstIndex = 0,
 ) {
+    if (!photos.length) throw new Error("No photos remain to export");
     let chunks: Uint8Array[] = [];
     let size = 0;
     const zip = new Zip((error, chunk) => {
@@ -40,21 +54,25 @@ export async function* photoArchive(
         chunks.push(chunk);
     });
 
-    let index = 0;
+    const pending: Promise<Uint8Array>[] = [];
+    let requested = 0;
     try {
-        for await (const photo of photos) {
+        for (const [index, photo] of photos.entries()) {
+            while (requested < photos.length && pending.length < DOWNLOADS_AT_ONCE) {
+                signal?.throwIfAborted();
+                const download = downloadPhoto(service, photos[requested++]);
+                // A failure is reported when its turn comes; until then it is not unhandled.
+                download.catch(() => {});
+                pending.push(download);
+            }
+            const bytes = await pending.shift()!;
             signal?.throwIfAborted();
-            if (!hasCanonicalPhotoPaths(photo)) throw new Error("Invalid photo reference");
-            const { data: file, error } = await service.storage.from("photos").download(photo.original_path);
-            if (error || !file || file.size > 10 * 1024 * 1024) throw new Error("Unable to read a photo");
-            signal?.throwIfAborted();
-            const entry = new ZipPassThrough(filename(photo, index++));
+            const entry = new ZipPassThrough(filename(photo, firstIndex + index));
             zip.add(entry);
-            entry.push(new Uint8Array(await file.arrayBuffer()), true);
+            entry.push(bytes, true);
             yield* chunks;
             chunks = [];
         }
-        if (index === 0) throw new Error("No photos remain to export");
         zip.end();
         yield* chunks;
     } finally {

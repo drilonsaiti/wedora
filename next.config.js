@@ -2,10 +2,6 @@ const createNextIntlPlugin = require('next-intl/plugin');
 
 const withNextIntl = createNextIntlPlugin();
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL)
-    : null;
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
     poweredByHeader: false,
@@ -14,14 +10,6 @@ const nextConfig = {
         '/[locale]/opengraph-image': ['./assets/fonts/*.woff'],
     },
     serverExternalPackages: ["heic-decode"],
-    images: {
-        remotePatterns: supabaseUrl ? [{
-            protocol: supabaseUrl.protocol.slice(0, -1),
-            hostname: supabaseUrl.hostname,
-            port: supabaseUrl.port,
-            pathname: '/storage/v1/object/**',
-        }] : [],
-    },
     experimental: {
         serverActions: {
             bodySizeLimit: '4352kb',

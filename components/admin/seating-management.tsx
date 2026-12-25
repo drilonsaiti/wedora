@@ -35,11 +35,11 @@ import {
     bulkImportGuestsAction,
     deleteGuest,
     deleteTable,
-    type RsvpTrendPoint,
 } from "@/actions/seating";
 import { updateGuestRsvpAction } from "@/actions/rsvp";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { getWeddingEntitlements } from "@/lib/plans";
+import type { RsvpTrendPoint } from "@/lib/rsvp-trend";
 import { GuestForm } from "@/components/admin/guest-form";
 import { TableForm } from "@/components/admin/table-form";
 import { GuestAvatar } from "@/components/guest-avatar";
@@ -245,8 +245,9 @@ interface WeddingContext {
     groom_name: string | null;
     bride_name: string | null;
     slug: string | null;
-    plan?: string | null;
-    addons?: string[] | null;
+    // Required on purpose: without them every wedding looks like the smallest plan.
+    plan: string | null;
+    addons: string[] | null;
 }
 
 interface SeatingManagementProps {
@@ -309,6 +310,17 @@ export function SeatingManagement({
 
     const [activeTab, setActiveTab] = useState<Tab>("guests");
 
+    /*
+     * The designer keeps its own copy while tables are dragged around, so
+     * leaving it is the moment to bring the lists up to date.
+     */
+    const openTab = (tab: Tab) => {
+        if (activeTab === "designer" && tab !== "designer") {
+            startTransition(() => router.refresh());
+        }
+        setActiveTab(tab);
+    };
+
     const [searchQuery, setSearchQuery] = useState("");
 
     /*
@@ -342,7 +354,7 @@ export function SeatingManagement({
      * Optimistic RSVP override, keyed by guest id.
      *
      * `initialGuests` only reflects the new status once
-     * router.refresh()'s server round-trip commits, but
+     * the refreshed page from the action commits, but
      * `setRsvpUpdatingId(null)` in handleRsvpCycle's
      * `finally` runs right away -- so without this, the
      * button flips back to its non-loading state still
@@ -518,10 +530,6 @@ export function SeatingManagement({
             await deleteGuest(guestToDelete.id);
 
             toast.success(t("notifications.guestDeleted"));
-
-            startTransition(() => {
-                router.refresh();
-            });
         } catch (error) {
             console.error("Delete guest error:", error);
 
@@ -539,10 +547,6 @@ export function SeatingManagement({
             await deleteTable(tableToDelete.id);
 
             toast.success(t("notifications.tableDeleted"));
-
-            startTransition(() => {
-                router.refresh();
-            });
         } catch (error) {
             console.error("Delete table error:", error);
 
@@ -570,7 +574,7 @@ export function SeatingManagement({
     const handleRsvpCycle = async (guest: GuestWithTable) => {
         // Cycle from whatever is currently displayed, not
         // guest.rsvp_status directly -- if an earlier
-        // update's router.refresh() hasn't landed yet,
+        // update's refreshed page hasn't landed yet,
         // guest.rsvp_status here is still stale and would
         // cycle from the wrong starting point.
         const nextStatus = cycleRsvpStatus(
@@ -580,7 +584,7 @@ export function SeatingManagement({
         setRsvpUpdatingId(guest.id);
 
         // Show the new status right away rather than
-        // waiting on router.refresh()'s round trip -- see
+        // waiting for the refreshed page -- see
         // the comment on `optimisticRsvp` above.
         setOptimisticRsvp((current) => ({
             ...current,
@@ -611,10 +615,6 @@ export function SeatingManagement({
                     status: t(`rsvpStatus.${nextStatus}`),
                 }),
             );
-
-            startTransition(() => {
-                router.refresh();
-            });
         } catch (error) {
             setOptimisticRsvp((current) => {
                 const next = { ...current };
@@ -732,10 +732,6 @@ export function SeatingManagement({
                         skipped: result.skipped,
                     }),
                 );
-
-                startTransition(() => {
-                    router.refresh();
-                });
             } else {
                 toast.error(t("csvImport.importNothingImported"));
             }
@@ -851,7 +847,7 @@ export function SeatingManagement({
                     <section className="mb-7 flex gap-1 overflow-x-auto rounded-2xl border border-border/70 bg-card/70 p-1.5 shadow-sm">
                         <TabButton
                             active={activeTab === "guests"}
-                            onClick={() => setActiveTab("guests")}
+                            onClick={() => openTab("guests")}
                             icon={<Users className="h-3.5 w-3.5" />}
                             label={t("guests")}
                         />
@@ -860,14 +856,14 @@ export function SeatingManagement({
                             <>
                                 <TabButton
                                     active={activeTab === "tables"}
-                                    onClick={() => setActiveTab("tables")}
+                                    onClick={() => openTab("tables")}
                                     icon={<LayoutGrid className="h-3.5 w-3.5" />}
                                     label={t("tables")}
                                 />
 
                                 <TabButton
                                     active={activeTab === "designer"}
-                                    onClick={() => setActiveTab("designer")}
+                                    onClick={() => openTab("designer")}
                                     icon={<MapIcon className="h-3.5 w-3.5" />}
                                     label={t("designerLabel")}
                                 />
@@ -1375,8 +1371,6 @@ export function SeatingManagement({
                             setIsGuestModalOpen(false);
 
                             setEditingGuest(null);
-
-                            startTransition(() => router.refresh());
                         }}
                         onCancel={() => setIsGuestModalOpen(false)}
                     />
@@ -1425,8 +1419,6 @@ export function SeatingManagement({
                             setIsTableModalOpen(false);
 
                             setEditingTable(null);
-
-                            startTransition(() => router.refresh());
                         }}
                         onCancel={() => setIsTableModalOpen(false)}
                     />

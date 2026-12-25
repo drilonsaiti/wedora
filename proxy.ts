@@ -41,13 +41,24 @@ export async function proxy(request: NextRequest) {
                 },
             },
         );
-        const { data: { user } } = await auth.auth.getUser();
-        if (protectedPath.test(path) && (!user || (path.startsWith("/couple/") && user.app_metadata.role !== "couple"))) {
+        // Runs for every prefetched link too, a dozen at a time. With Supabase's
+        // asymmetric signing keys the token is verified here, without a
+        // request. This only redirects early: pages ask Supabase Auth again themselves.
+        const { data } = await auth.auth.getClaims();
+        const role = data?.claims.app_metadata?.role;
+        if (protectedPath.test(path) && (!data || (path.startsWith("/couple/") && role !== "couple"))) {
             const destination = request.nextUrl.clone();
             destination.pathname = `/${locale}/${path.startsWith("/couple/") ? "couple" : "admin"}/login`;
             destination.search = "";
             response = NextResponse.redirect(destination);
         }
+    }
+    if (!response && /%25/i.test(path)) {
+        // An encoded "%" is never part of a real address. next-intl decodes it once
+        // too often, which answered 500; show the normal "not found" page instead.
+        const missing = request.nextUrl.clone();
+        missing.pathname = `/${locale ?? defaultLocale}/-`;
+        response = NextResponse.rewrite(missing, { request: { headers: request.headers } });
     }
     response ??= localize(request);
     if (locale && request.method === "GET" && guestPage.test(path) &&

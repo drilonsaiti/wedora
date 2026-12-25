@@ -231,6 +231,12 @@
           "confirm": "Bağlantıyı sil"
         }
       },
+      "zipParts": {
+        "title": "Fotoğraflarınız hazır",
+        "description": "{parts} dosyada {photos} fotoğraf. Her dosyayı indirin. Bağlantılar bir saat geçerlidir.",
+        "file": "Dosya {number}",
+        "details": "{count, plural, one {# fotoğraf} other {# fotoğraf}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Fotoğraf silindi",
         "galleryLinkDeleted": "Galeri bağlantısı silindi",

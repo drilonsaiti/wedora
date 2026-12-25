@@ -14,6 +14,7 @@ export function isEmailLocale(value: unknown): value is EmailLocale {
 type EmailCopy = {
     footer: string;
     rsvp: { subject: string; heading: string; body: string; partySize: string };
+    rsvpDigest: { subject: string; heading: string; summary: string; status: string; more: string };
     photos: { subject: string; heading: string; body: string; latest: string; fallbackWedding: string };
 };
 
@@ -25,6 +26,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             heading: "New RSVP for {wedding}",
             body: "{guest} replied: {status, select, confirmed {attending} declined {not attending} other {no answer yet}}.",
             partySize: "Party size: {count}",
+        },
+        rsvpDigest: {
+            subject: "{count, plural, one {# new RSVP} other {# new RSVPs}} for {wedding}",
+            heading: "New RSVPs for {wedding}",
+            summary: "Attending: {confirmed}, not attending: {declined}",
+            status: "{status, select, confirmed {attending} declined {not attending} other {no answer yet}}",
+            more: "and {count} more",
         },
         photos: {
             subject: "{count, plural, one {# new photo} other {# new photos}} for {wedding}",
@@ -42,6 +50,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             body: "{guest} hat geantwortet: {status, select, confirmed {kommt} declined {kommt nicht} other {noch keine Antwort}}.",
             partySize: "Anzahl Personen: {count}",
         },
+        rsvpDigest: {
+            subject: "{count, plural, one {# neue Rückmeldung} other {# neue Rückmeldungen}} für {wedding}",
+            heading: "Neue Rückmeldungen für {wedding}",
+            summary: "Zusagen: {confirmed}, Absagen: {declined}",
+            status: "{status, select, confirmed {kommt} declined {kommt nicht} other {noch keine Antwort}}",
+            more: "und {count} weitere",
+        },
         photos: {
             subject: "{count, plural, one {# neues Foto} other {# neue Fotos}} für {wedding}",
             heading: "Neue Fotos für {wedding}",
@@ -57,6 +72,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             heading: "Nouvelle réponse pour {wedding}",
             body: "{guest} a répondu : {status, select, confirmed {présent} declined {absent} other {pas encore de réponse}}.",
             partySize: "Nombre de personnes : {count}",
+        },
+        rsvpDigest: {
+            subject: "{count, plural, one {# nouvelle réponse} other {# nouvelles réponses}} pour {wedding}",
+            heading: "Nouvelles réponses pour {wedding}",
+            summary: "Présents : {confirmed}, absents : {declined}",
+            status: "{status, select, confirmed {présent} declined {absent} other {pas encore de réponse}}",
+            more: "et {count, plural, one {# autre} other {# autres}}",
         },
         photos: {
             subject: "{count, plural, one {# nouvelle photo} other {# nouvelles photos}} pour {wedding}",
@@ -74,6 +96,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             body: "{guest} ha risposto: {status, select, confirmed {presente} declined {assente} other {nessuna risposta ancora}}.",
             partySize: "Numero di persone: {count}",
         },
+        rsvpDigest: {
+            subject: "{count, plural, one {# nuova risposta} other {# nuove risposte}} per {wedding}",
+            heading: "Nuove risposte per {wedding}",
+            summary: "Presenti: {confirmed}, assenti: {declined}",
+            status: "{status, select, confirmed {presente} declined {assente} other {nessuna risposta ancora}}",
+            more: "e altri {count}",
+        },
         photos: {
             subject: "{count, plural, one {# nuova foto} other {# nuove foto}} per {wedding}",
             heading: "Nuove foto per {wedding}",
@@ -89,6 +118,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             heading: "Нов одговор за {wedding}",
             body: "{guest} одговори: {status, select, confirmed {доаѓа} declined {не доаѓа} other {сè уште нема одговор}}.",
             partySize: "Број на лица: {count}",
+        },
+        rsvpDigest: {
+            subject: "{count, plural, one {# нов одговор} other {# нови одговори}} за {wedding}",
+            heading: "Нови одговори за {wedding}",
+            summary: "Доаѓаат: {confirmed}, не доаѓаат: {declined}",
+            status: "{status, select, confirmed {доаѓа} declined {не доаѓа} other {сè уште нема одговор}}",
+            more: "и уште {count}",
         },
         photos: {
             subject: "{count, plural, one {# нова фотографија} other {# нови фотографии}} за {wedding}",
@@ -106,6 +142,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             body: "{guest} u përgjigj: {status, select, confirmed {vjen} declined {nuk vjen} other {ende pa përgjigje}}.",
             partySize: "Numri i personave: {count}",
         },
+        rsvpDigest: {
+            subject: "{count, plural, one {# përgjigje e re} other {# përgjigje të reja}} për {wedding}",
+            heading: "Përgjigje të reja për {wedding}",
+            summary: "Vijnë: {confirmed}, nuk vijnë: {declined}",
+            status: "{status, select, confirmed {vjen} declined {nuk vjen} other {ende pa përgjigje}}",
+            more: "dhe {count} të tjerë",
+        },
         photos: {
             subject: "{count, plural, one {# foto e re} other {# foto të reja}} për {wedding}",
             heading: "Foto të reja për {wedding}",
@@ -121,6 +164,13 @@ export const emailCopy: Record<EmailLocale, EmailCopy> = {
             heading: "{wedding} için yeni LCV yanıtı",
             body: "{guest} yanıt verdi: {status, select, confirmed {katılıyor} declined {katılmıyor} other {henüz yanıt yok}}.",
             partySize: "Kişi sayısı: {count}",
+        },
+        rsvpDigest: {
+            subject: "{wedding} için {count, plural, one {# yeni LCV yanıtı} other {# yeni LCV yanıtı}}",
+            heading: "{wedding} için yeni LCV yanıtları",
+            summary: "Katılan: {confirmed}, katılmayan: {declined}",
+            status: "{status, select, confirmed {katılıyor} declined {katılmıyor} other {henüz yanıt yok}}",
+            more: "ve {count} kişi daha",
         },
         photos: {
             subject: "{wedding} için {count, plural, one {# yeni fotoğraf} other {# yeni fotoğraf}}",

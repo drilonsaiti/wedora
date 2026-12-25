@@ -231,6 +231,12 @@
           "confirm": "Elimina link"
         }
       },
+      "zipParts": {
+        "title": "Le tue foto sono pronte",
+        "description": "{photos} foto in {parts} file. Scarica ogni file. I link funzionano per un’ora.",
+        "file": "File {number}",
+        "details": "{count, plural, one {# foto} other {# foto}}, {size} MB"
+      },
       "notifications": {
         "photoDeleted": "Foto eliminata",
         "galleryLinkDeleted": "Link della galleria eliminato",

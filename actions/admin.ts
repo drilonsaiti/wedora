@@ -2,219 +2,65 @@
 
 import { z } from "zod";
 import { randomBytes } from "node:crypto";
+import { logFailure } from "@/lib/log";
 import { hasCanonicalPhotoPaths } from "@/lib/photo-paths";
-import { drainStorageDeletions } from "@/lib/storage-deletions";
+import { removePhotoFiles } from "@/lib/storage-deletions";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { createClient, createServiceClient } from "@/lib/supabase/server";
-import type { User } from "@supabase/supabase-js";
 
-import { hasCoupleAccess } from "@/lib/couple-access";
+import { isCoupleOf } from "@/lib/couple-access";
+import { getSession } from "@/lib/operator";
 import { photoUpdateSchema } from "@/schemas";
 import type { ListedPhoto, PhotoPageCursor, PhotoUpdate } from "@/types/database";
-import { getWeddingEntitlements, type WeddingEntitlements } from "@/lib/plans";
-
-type PhotoActorRole = "admin" | "owner" | "couple";
-
-type PhotoActor = {
-    user: User;
-    supabase: ReturnType<typeof createServiceClient>;
-    isAdmin: boolean;
-};
+import { getWeddingEntitlements } from "@/lib/plans";
 
 /*
  * ============================================
- * AUTH / ACCESS HELPERS
+ * ACCESS
  * ============================================
+ *
+ * Photos of a wedding are managed by operators and by its own couple. Who is
+ * asking and what they ask for are looked up together, and nothing is
+ * returned or changed before both have been compared.
  */
-async function getPhotoActor(): Promise<PhotoActor> {
-    const authClient = await createClient();
+type WeddingAccessRow = Exclude<Parameters<typeof isCoupleOf>[2], null> & { plan: string | null; addons: string[] | null };
 
-    const {
-        data: { user },
-        error: authError,
-    } = await authClient.auth.getUser();
-
-    if (authError || !user) {
-        throw new Error("Unauthorized");
-    }
-
-    const supabase = createServiceClient();
-
-    const { data: admin, error: adminError } = await supabase
-        .from("admins")
-        .select("id")
-        .eq("id", user.id)
-        .maybeSingle();
-
-    if (adminError) {
-        console.error("Admin lookup failed:", adminError);
-
-        throw new Error("Failed to verify access");
-    }
-
-    return {
-        user,
-        supabase,
-        isAdmin: Boolean(admin),
-    };
+function assertPhotoAccess(session: Awaited<ReturnType<typeof getSession>>, weddingId: string, wedding: WeddingAccessRow) {
+    if (!session || (!session.isOperator && !isCoupleOf(session.user, weddingId, wedding))) throw new Error("Forbidden");
+    return { user: session.user, entitlements: getWeddingEntitlements(wedding.plan, wedding.addons) };
 }
 
-async function requireWeddingPhotoAccess(
-    weddingId: string,
-    actor?: PhotoActor,
-): Promise<
-    PhotoActor & {
-    weddingId: string;
-    role: PhotoActorRole;
-    entitlements: WeddingEntitlements;
-}
-> {
+async function requireWeddingPhotoAccess(weddingId: string) {
     z.string().uuid().parse(weddingId);
-    const context = actor ?? (await getPhotoActor());
-
-    const { user, supabase } = context;
-
-    const { data: wedding, error: weddingError } = await supabase
-        .from("weddings")
-        .select("id, owner_user_id, plan, addons")
-        .eq("id", weddingId)
-        .maybeSingle();
-
-    if (weddingError) {
-        console.error("Wedding access lookup failed:", weddingError);
-
-        throw new Error("Failed to verify wedding access");
-    }
-
-    if (!wedding) {
-        throw new Error("Wedding not found");
-    }
-
-    const entitlements = getWeddingEntitlements(wedding.plan, wedding.addons);
-
-    /* Global admin */
-    if (context.isAdmin) {
-        return {
-            ...context,
-            weddingId,
-            role: "admin",
-            entitlements,
-        };
-    }
-
-    if (await hasCoupleAccess(supabase, user, weddingId)) {
-        return { ...context, weddingId, role: "couple", entitlements };
-    }
-
-    /* Wedding owner */
-    if (wedding.owner_user_id === user.id) {
-        return {
-            ...context,
-            weddingId,
-            role: "owner",
-            entitlements,
-        };
-    }
-
-    throw new Error("Forbidden");
+    const supabase = createServiceClient();
+    const [session, { data: wedding, error }] = await Promise.all([
+        getSession(),
+        supabase.from("weddings")
+            .select("plan, addons, groom_email, bride_email, wedding_settings(enable_couple_login)")
+            .eq("id", weddingId).maybeSingle(),
+    ]);
+    if (error || !wedding) throw new Error("Wedding not found");
+    return { supabase, weddingId, ...assertPhotoAccess(session, weddingId, wedding) };
 }
 
-async function requirePhotoAccess(
-    photoId: string,
-    expectedWeddingId?: string,
-    actor?: PhotoActor,
-) {
+async function requirePhotoAccess(photoId: string, expectedWeddingId?: string) {
     z.string().uuid().parse(photoId);
-    const context = actor ?? (await getPhotoActor());
-
-    const { data: photo, error: photoError } = await context.supabase
-        .from("photos")
-        .select(
-            `
-                id,
-                wedding_id,
-                event_id,
-                original_path,
-                thumbnail_path
-            `,
-        )
-        .eq("id", photoId)
-        .maybeSingle();
-
-    if (photoError) {
-        console.error("Photo lookup failed:", photoError);
-
-        throw new Error("Failed to load photo");
-    }
-
-    if (!photo || !hasCanonicalPhotoPaths(photo)) {
-        throw new Error("Photo not found");
-    }
-
+    const supabase = createServiceClient();
+    const [session, { data: photo, error }] = await Promise.all([
+        getSession(),
+        supabase.from("photos")
+            .select(`id, wedding_id, event_id, original_path, thumbnail_path,
+                weddings(plan, addons, groom_email, bride_email, wedding_settings(enable_couple_login))`)
+            .eq("id", photoId).maybeSingle(),
+    ]);
+    if (error || !photo?.weddings || !hasCanonicalPhotoPaths(photo)) throw new Error("Photo not found");
     if (expectedWeddingId && photo.wedding_id !== expectedWeddingId) {
         throw new Error("Photo does not belong to this wedding");
     }
-
-    const access = await requireWeddingPhotoAccess(photo.wedding_id, context);
-
-    return {
-        ...access,
-        photo,
-    };
-}
-
-async function requirePhotoPathAccess(
-    path: string,
-    bucket: "photos" | "thumbnails",
-) {
-    const actor = await getPhotoActor();
-
-    let query = actor.supabase.from("photos").select(`
-                id,
-                wedding_id,
-                event_id,
-                original_path,
-                thumbnail_path
-            `);
-
-    query =
-        bucket === "thumbnails"
-            ? query.eq("thumbnail_path", path)
-            : query.eq("original_path", path);
-
-    const { data: photo, error: photoError } = await query.maybeSingle();
-
-    if (photoError) {
-        console.error("Photo path lookup failed:", photoError);
-
-        throw new Error("Failed to load photo");
-    }
-
-    if (!photo || !hasCanonicalPhotoPaths(photo)) {
-        throw new Error("Photo not found");
-    }
-
-    const access = await requireWeddingPhotoAccess(photo.wedding_id, actor);
-
-    return {
-        ...access,
-        photo,
-    };
-}
-
-function revalidateWeddingPhotos(weddingId: string) {
-    /*
-     * Gallery pages read photos uncached (their access check runs on every
-     * request), so only the dashboard routes need revalidating.
-     */
-    revalidatePath(`/admin/weddings/${weddingId}/photos`);
-
-    revalidatePath(`/couple/weddings/${weddingId}/photos`);
-
-    revalidatePath("/admin/photos");
+    assertPhotoAccess(session, photo.wedding_id, photo.weddings);
+    return { supabase, photo };
 }
 
 /*
@@ -270,7 +116,7 @@ export async function updatePhotoAction(
             .maybeSingle();
 
         if (error) {
-            console.error("Photo update failed:", error);
+            logFailure("Photo update failed:", error);
 
             return {
                 success: false,
@@ -285,13 +131,11 @@ export async function updatePhotoAction(
             };
         }
 
-        revalidateWeddingPhotos(weddingId);
-
         return {
             success: true,
         };
     } catch (error) {
-        console.error("Update photo action failed:", error);
+        logFailure("Update photo action failed:", error);
 
         return {
             success: false,
@@ -308,7 +152,7 @@ export async function deletePhotoAction(
     error?: string;
 }> {
     try {
-        const { supabase } = await requirePhotoAccess(id, weddingId);
+        const { supabase, photo } = await requirePhotoAccess(id, weddingId);
 
         /*
          * Delete the DB row first.
@@ -326,7 +170,7 @@ export async function deletePhotoAction(
             .maybeSingle();
 
         if (dbError) {
-            console.error("Photo DB delete failed:", dbError);
+            logFailure("Photo DB delete failed:", dbError);
 
             return {
                 success: false,
@@ -341,17 +185,14 @@ export async function deletePhotoAction(
             };
         }
 
-        // The row deletion transaction enqueues both object keys.
-        try { await drainStorageDeletions(supabase); }
-        catch { console.error("Photo deletion will retry via the storage queue"); }
-
-        revalidateWeddingPhotos(weddingId);
+        // Deleting the row queued both files; if this fails, the worker removes them.
+        await removePhotoFiles(supabase, photo);
 
         return {
             success: true,
         };
     } catch (error) {
-        console.error("Delete photo action failed:", error);
+        logFailure("Delete photo action failed:", error);
 
         return {
             success: false,
@@ -365,43 +206,6 @@ export async function deletePhotoAction(
  * SIGNED URLS
  * ============================================
  */
-export async function getSignedUrlAction(
-    path: string,
-    bucket: "photos" | "thumbnails",
-): Promise<{
-    url?: string;
-    error?: string;
-}> {
-    try {
-        if (!z.enum(["photos", "thumbnails"]).safeParse(bucket).success || typeof path !== "string" || path.length > 128) {
-            return { error: "Invalid photo reference" };
-        }
-        const { supabase } = await requirePhotoPathAccess(path, bucket);
-
-        const { data, error } = await supabase.storage
-            .from(bucket)
-            .createSignedUrl(path, 3600);
-
-        if (error) {
-            console.error("Signed URL creation failed:", error);
-
-            return {
-                error: "Failed to generate URL",
-            };
-        }
-
-        return {
-            url: data.signedUrl,
-        };
-    } catch (error) {
-        console.error("Signed URL action failed:", error);
-
-        return {
-            error: "Failed to generate URL",
-        };
-    }
-}
-
 export async function getPhotoSignedUrlsAction(photoId: string): Promise<{
     urls?: {
         thumb: string;
@@ -423,11 +227,7 @@ export async function getPhotoSignedUrlsAction(photoId: string): Promise<{
         ]);
 
         if (thumbResult.error || originalResult.error) {
-            console.error("Photo signed URL creation failed:", {
-                thumbnail: thumbResult.error,
-                original: originalResult.error,
-                photoId,
-            });
+            logFailure("Photo signed URL creation failed:", thumbResult.error ?? originalResult.error);
 
             return {
                 error: "Failed to generate URLs",
@@ -441,152 +241,10 @@ export async function getPhotoSignedUrlsAction(photoId: string): Promise<{
             },
         };
     } catch (error) {
-        console.error("Photo signed URLs action failed:", error);
+        logFailure("Photo signed URLs action failed:", error);
 
         return {
             error: "Failed to generate URLs",
-        };
-    }
-}
-
-/*
- * Retained for compatibility with any existing caller.
- * Every requested photo is now authorized before URLs are
- * signed, so this is no longer an admin-only shortcut.
- */
-export async function getBatchSignedUrlsAction(photoIds: string[]): Promise<{
-    urls: Record<
-        string,
-        {
-            thumb: string;
-            original: string;
-        }
-    >;
-    error?: string;
-}> {
-    try {
-        const uniqueIds = [...new Set(z.array(z.string().uuid()).max(100).parse(photoIds))];
-
-        if (uniqueIds.length === 0) {
-            return {
-                urls: {},
-            };
-        }
-
-        if (uniqueIds.length > 100) {
-            return {
-                urls: {},
-                error: "Too many photos requested",
-            };
-        }
-
-        const actor = await getPhotoActor();
-
-        const { data: photos, error: photoError } = await actor.supabase
-            .from("photos")
-            .select(
-                `
-                    id,
-                    wedding_id,
-                    event_id,
-                    original_path,
-                    thumbnail_path
-                `,
-            )
-            .in("id", uniqueIds);
-
-        if (photoError) {
-            console.error("Batch photo lookup failed:", photoError);
-
-            return {
-                urls: {},
-                error: "Failed to load photos",
-            };
-        }
-
-        if (!photos || photos.length !== uniqueIds.length) {
-            return {
-                urls: {},
-                error: "One or more photos were not found",
-            };
-        }
-
-        if (!photos.every(hasCanonicalPhotoPaths)) return { urls: {}, error: "Invalid photo reference" };
-
-        const weddingIds = Array.from(
-            new Set(photos.map((photo) => photo.wedding_id)),
-        );
-
-        await Promise.all(
-            weddingIds.map((weddingId) =>
-                requireWeddingPhotoAccess(weddingId, actor),
-            ),
-        );
-
-        const thumbPaths = photos.map((photo) => photo.thumbnail_path);
-
-        const originalPaths = photos.map((photo) => photo.original_path);
-
-        const [thumbResult, originalResult] = await Promise.all([
-            actor.supabase.storage
-                .from("thumbnails")
-                .createSignedUrls(thumbPaths, 3600),
-
-            actor.supabase.storage
-                .from("photos")
-                .createSignedUrls(originalPaths, 3600),
-        ]);
-
-        if (thumbResult.error || originalResult.error) {
-            console.error("Batch signed URL creation failed:", {
-                thumbnails: thumbResult.error,
-                originals: originalResult.error,
-            });
-
-            return {
-                urls: {},
-                error: "Failed to generate URLs",
-            };
-        }
-
-        const thumbByPath = new Map(
-            (thumbResult.data ?? []).map((item) => [item.path, item.signedUrl]),
-        );
-
-        const originalByPath = new Map(
-            (originalResult.data ?? []).map((item) => [item.path, item.signedUrl]),
-        );
-
-        const urls: Record<
-            string,
-            {
-                thumb: string;
-                original: string;
-            }
-        > = {};
-
-        for (const photo of photos) {
-            const thumb = thumbByPath.get(photo.thumbnail_path);
-
-            const original = originalByPath.get(photo.original_path);
-
-            if (thumb && original) {
-                urls[photo.id] = {
-                    thumb,
-                    original,
-                };
-            }
-        }
-
-        return {
-            urls,
-        };
-    } catch (error) {
-        console.error("Batch signed URL action failed:", error);
-
-        return {
-            urls: {},
-            error: "Unable to complete photo request",
         };
     }
 }
@@ -661,7 +319,7 @@ export async function getPhotosAction(
         const { data, error, count } = await query;
 
         if (error) {
-            console.error("Photo listing failed:", error);
+            logFailure("Photo listing failed:", error);
 
             return {
                 photos: [],
@@ -681,7 +339,7 @@ export async function getPhotosAction(
 
             if (signError) {
                 // The grid falls back to signing thumbnails one by one.
-                console.error("Thumbnail signing failed:", signError);
+                logFailure("Thumbnail signing failed:", signError);
             }
 
             for (const item of signed ?? []) {
@@ -694,7 +352,7 @@ export async function getPhotosAction(
             total: cursor ? undefined : count ?? 0,
         };
     } catch (error) {
-        console.error("Get photos action failed:", error);
+        logFailure("Get photos action failed:", error);
 
         return {
             photos: [],
@@ -793,7 +451,7 @@ export async function createGalleryTokenAction(
             .single();
 
         if (error || !data) {
-            console.error("Gallery token creation failed:", error);
+            logFailure("Gallery token creation failed:", error);
 
             return {
                 error: "Failed to create gallery link",
@@ -807,7 +465,7 @@ export async function createGalleryTokenAction(
             url: `${appUrl}/gallery/${data.token}`,
         };
     } catch (error) {
-        console.error("Create gallery token action failed:", error);
+        logFailure("Create gallery token action failed:", error);
 
         return {
             error: "Unable to complete photo request",
@@ -847,7 +505,7 @@ export async function listGalleryTokensAction(weddingId: string): Promise<{
             });
 
         if (error) {
-            console.error("Gallery token listing failed:", error);
+            logFailure("Gallery token listing failed:", error);
 
             return {
                 tokens: [],
@@ -859,7 +517,7 @@ export async function listGalleryTokensAction(weddingId: string): Promise<{
             tokens: data ?? [],
         };
     } catch (error) {
-        console.error("List gallery tokens action failed:", error);
+        logFailure("List gallery tokens action failed:", error);
 
         return {
             tokens: [],
@@ -886,7 +544,7 @@ export async function deleteGalleryTokenAction(
             .maybeSingle();
 
         if (tokenLookupError) {
-            console.error("Gallery token lookup failed:", tokenLookupError);
+            logFailure("Gallery token lookup failed:", tokenLookupError);
 
             return {
                 success: false,
@@ -910,7 +568,7 @@ export async function deleteGalleryTokenAction(
             .maybeSingle();
 
         if (error) {
-            console.error("Gallery token delete failed:", error);
+            logFailure("Gallery token delete failed:", error);
 
             return {
                 success: false,
@@ -925,13 +583,11 @@ export async function deleteGalleryTokenAction(
             };
         }
 
-        revalidateWeddingPhotos(weddingId);
-
         return {
             success: true,
         };
     } catch (error) {
-        console.error("Delete gallery token action failed:", error);
+        logFailure("Delete gallery token action failed:", error);
 
         return {
             success: false,
@@ -951,82 +607,4 @@ export async function signOutAction(destination: "admin" | "couple" = "admin") {
     await supabase.auth.signOut();
 
     redirect(destination === "couple" ? "/couple/login" : "/admin/login");
-}
-
-/*
- * ============================================
- * ADMIN DASHBOARD STATS
- * ============================================
- *
- * Kept separate from the photo-management access layer.
- * Existing RLS continues to determine which weddings a
- * non-global-admin account can see here.
- */
-export async function getAdminDashboardStats() {
-    const supabase = await createClient();
-
-    const {
-        data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
-        return null;
-    }
-
-    const { data: weddings } = await supabase.from("weddings").select(`
-                id,
-                groom_name,
-                bride_name,
-                slug,
-                created_at
-            `);
-
-    if (!weddings || weddings.length === 0) {
-        return {
-            weddings: [],
-            totalGuests: 0,
-            totalPhotos: 0,
-            pendingPhotos: 0,
-        };
-    }
-
-    const weddingIds = weddings.map((wedding) => wedding.id);
-
-    const [
-        { count: totalGuests },
-        { count: totalPhotos },
-        { count: pendingPhotos },
-    ] = await Promise.all([
-        supabase
-            .from("guests")
-            .select("id", {
-                count: "exact",
-                head: true,
-            })
-            .in("wedding_id", weddingIds),
-
-        supabase
-            .from("photos")
-            .select("id", {
-                count: "exact",
-                head: true,
-            })
-            .in("wedding_id", weddingIds),
-
-        supabase
-            .from("photos")
-            .select("id", {
-                count: "exact",
-                head: true,
-            })
-            .in("wedding_id", weddingIds)
-            .eq("approved", false),
-    ]);
-
-    return {
-        weddings,
-        totalGuests: totalGuests ?? 0,
-        totalPhotos: totalPhotos ?? 0,
-        pendingPhotos: pendingPhotos ?? 0,
-    };
 }
