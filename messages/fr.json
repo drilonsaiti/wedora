@@ -346,7 +346,7 @@
     },
     "plan": {
       "sectionTitle": "Formule",
-      "sectionDescription": "Sur quelle formule tarifaire ce mariage a-t-il été réellement vendu ? Cela détermine les fonctionnalités disponibles pour le couple -- voir la page tarifs pour ce que chaque formule inclut.",
+      "sectionDescription": "Sur quelle formule tarifaire ce mariage a-t-il été réellement vendu ? Cela détermine les fonctionnalités disponibles pour le couple — voir la page tarifs pour ce que chaque formule inclut.",
       "basic": "Basique",
       "premium": "Premium",
       "unlimited": "Illimité",
@@ -597,10 +597,16 @@
   },
   "landing": {
     "eyebrow": "Plateforme de gestion de mariage",
+    "meta": {
+      "title": "Wedora — Plan de table, RSVP et photos des invités",
+      "description": "Organisez votre plan de table, suivez les RSVP et rassemblez les photos des invités sur une seule page de mariage. Chaque invité trouve sa table par son nom, sur son téléphone. Paiement unique, aucune application à installer."
+    },
     "hero": {
       "description": "Une plateforme unique où les couples organisent leur plan de table, partagent des photos avec leurs invités et créent une expérience de mariage numérique — sans paperasse, sans chaos.",
       "eyebrow": "Plateforme de gestion de mariage",
       "title": "Chaque invité à sa place. Chaque moment préservé.",
+      "titleLineOne": "Chaque invité à sa place.",
+      "titleLineTwo": "Chaque moment préservé.",
       "primaryCta": "Voir la démo",
       "secondaryCta": "Voir comment ça marche",
       "pointOne": "Aucune application à installer",
@@ -610,7 +616,7 @@
     "features": {
       "eyebrow": "Fonctionnalités",
       "title": "Tout ce qu'il faut pour le jour de votre mariage",
-      "description": "Quatre outils qui remplacent les feuilles de calcul, les plans imprimés et les discussions de groupe que les couples doivent habituellement gérer avant le grand jour.",
+      "description": "Cinq outils qui remplacent les feuilles de calcul, les plans imprimés et les discussions de groupe que les couples doivent habituellement gérer avant le grand jour.",
       "items": {
         "guests": {
           "title": "Plan de table des invités",
@@ -622,15 +628,17 @@
         },
         "photos": {
           "title": "Galerie photo",
-          "description": "Les invités importent des photos directement depuis leur téléphone pendant que le couple les gère et les partage."
+          "description": "Les invités importent des photos directement depuis leur téléphone pendant que le couple les gère et les partage.",
+          "newPhotos": "{count} nouvelles photos"
         },
         "rsvp": {
           "title": "Suivi des RSVP",
-          "description": "Les invités confirment ou déclinent directement sur votre site, et chaque réponse met à jour la liste des invités instantanément -- plus de tableur à courir après."
+          "description": "Les invités confirment ou déclinent directement sur votre site, et chaque réponse met à jour la liste des invités instantanément — plus de tableur à courir après."
         },
         "theme": {
           "title": "Thème personnalisé",
-          "description": "Chaque mariage dispose de ses propres couleurs, noms et URL publique."
+          "description": "Chaque mariage dispose de ses propres couleurs, noms et URL publique.",
+          "swatchLabel": "Couleur du thème"
         }
       }
     },
@@ -643,7 +651,8 @@
       "features": "Fonctionnalités",
       "howItWorks": "Comment ça marche",
       "pricing": "Tarifs",
-      "demo": "Voir la démo"
+      "demo": "Voir la démo",
+      "coupleLogin": "Espace couples"
     },
     "preview": {
       "yourTable": "Votre table",
@@ -1044,8 +1053,8 @@
     "revokeFailed": "Échec de la révocation de la clé API",
     "keyRevoked": "Clé API révoquée",
     "copySuccess": "Copié dans le presse-papiers",
-    "copyFailed": "Impossible de copier automatiquement -- copiez manuellement",
-    "copyNowWarning": "Copiez cette clé maintenant -- elle ne sera plus affichée.",
+    "copyFailed": "Impossible de copier automatiquement — copiez manuellement",
+    "copyNowWarning": "Copiez cette clé maintenant — elle ne sera plus affichée.",
     "copyKeyAriaLabel": "Copier la clé API",
     "labelPlaceholder": "Étiquette (optionnel, ex. \"Formulaire RSVP Squarespace\")",
     "createKey": "Créer une clé",

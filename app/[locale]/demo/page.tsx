@@ -3,7 +3,7 @@ import {getLocale, getTranslations,} from 'next-intl/server'
 
 import {BottomNav} from '@/components/bottom-nav'
 import {HomeSearch} from '@/components/home-search'
-import {demoWedding as wedding, demoGuests as guests, demoTables as tables} from '@/lib/demo-wedding'
+import {demoWedding as wedding, demoGuests as guests, demoTables as tables, demoVenueElements as venueElements} from '@/lib/demo-wedding'
 import {Link} from '@/lib/navigation'
 
 const DEMO_NAV_SLUG = 'demo'
@@ -126,6 +126,9 @@ export default async function DemoHomePage() {
                                 }
                                 tables={
                                     tables
+                                }
+                                venueElements={
+                                    venueElements
                                 }
                             />
                         </section>

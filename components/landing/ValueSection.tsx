@@ -3,6 +3,8 @@ import {getTranslations} from 'next-intl/server'
 
 export async function ValueSection() {
     const t = await getTranslations('landing')
+    const seating = await getTranslations('seating')
+    const dashboard = await getTranslations('dashboard')
 
     return (
         <section className="relative overflow-hidden border-y border-border/60 bg-card/55">
@@ -28,7 +30,7 @@ export async function ValueSection() {
                             </span>
                         </div>
 
-                        <h2 className="max-w-2xl font-serif text-3xl font-light leading-[1.12] tracking-[-0.025em] text-foreground sm:text-4xl lg:text-[2.75rem]">
+                        <h2 className="max-w-2xl font-serif text-3xl font-light leading-[1.12] tracking-[-0.025em] text-foreground [text-wrap:balance] sm:text-4xl lg:text-[2.75rem]">
                             {t('value.title')}
                         </h2>
                     </div>
@@ -41,7 +43,7 @@ export async function ValueSection() {
 
                         <div className="mt-6 flex items-center gap-2 text-[11px] font-medium text-foreground">
                             <span>
-                                Seating
+                                {dashboard('seating')}
                             </span>
 
                             <ArrowRight
@@ -50,7 +52,7 @@ export async function ValueSection() {
                             />
 
                             <span>
-                                Guests
+                                {seating('guests')}
                             </span>
 
                             <ArrowRight
@@ -59,7 +61,7 @@ export async function ValueSection() {
                             />
 
                             <span>
-                                Photos
+                                {seating('photos')}
                             </span>
                         </div>
                     </div>

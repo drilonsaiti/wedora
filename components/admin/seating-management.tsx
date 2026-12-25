@@ -1045,9 +1045,9 @@ export function SeatingManagement({
                                                                     className={cn(
                                                                         "flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11px] font-medium capitalize transition-colors disabled:opacity-50",
                                                                         displayRsvpStatus === "confirmed" &&
-                                                                        "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100",
+                                                                        "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-400/25 dark:bg-emerald-400/10 dark:text-emerald-300 dark:hover:bg-emerald-400/20",
                                                                         displayRsvpStatus === "declined" &&
-                                                                        "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100",
+                                                                        "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300 dark:hover:bg-rose-400/20",
                                                                         displayRsvpStatus === "pending" &&
                                                                         "border-border/70 bg-secondary/40 text-muted-foreground hover:bg-secondary",
                                                                     )}

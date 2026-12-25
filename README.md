@@ -19,7 +19,7 @@ Copy `.env.example` to `.env.local` and supply local connection values. Create a
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser-safe Supabase connection values. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for tenant-scoped operations and Storage. |
-| `NEXT_PUBLIC_APP_URL` | Public base URL for generated share links. |
+| `NEXT_PUBLIC_APP_URL` | Public base URL for generated share links. Also used for canonical links, `sitemap.xml`, `robots.txt` and link-preview images, so set it to the public origin. |
 | `CRON_SECRET` | Bearer credential for Vercel's two schedules. Use at least 16 random characters (`openssl rand -base64 32`). Empty, short or placeholder values are ignored, so the endpoints stay closed. |
 | `ZIP_WORKER_SECRET` | Optional separate bearer credential for an external ZIP worker scheduler. |
 | `LOGIN_RATE_LIMIT_SECRET`, `UPLOAD_RATE_LIMIT_SECRET` | Optional dedicated HMAC secrets. The service-role key is the fallback, also when a variable is set but empty or still holds the `.env.example` placeholder. |

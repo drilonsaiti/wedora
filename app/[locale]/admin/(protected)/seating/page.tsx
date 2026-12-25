@@ -10,7 +10,6 @@ export default async function SeatingPage() {
 
 
     if (!user) {
-        console.log('no user no no no')
         redirect('/admin/login')
     }
 

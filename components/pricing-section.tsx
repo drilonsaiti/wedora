@@ -4,6 +4,7 @@ import { Check } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 
+import { TIER_PRICES } from "@/lib/pricing-tiers";
 import { cn } from "@/lib/utils";
 
 /*
@@ -43,7 +44,7 @@ interface Tier {
 const TIERS: Tier[] = [
     {
         id: "basic",
-        price: 49,
+        price: TIER_PRICES.basic,
         // Digital invitation page (public /{locale}/{slug} wedding page), a
         // custom color theme (lib/theme.ts + color-picker), Find My Seat,
         // RSVP status tracking (seating-management.tsx), guest list, and a
@@ -59,7 +60,7 @@ const TIERS: Tier[] = [
     },
     {
         id: "premium",
-        price: 89,
+        price: TIER_PRICES.premium,
         featured: true,
         // Drag-and-drop seating designer, guest photo uploads, and the
         // shareable public photo gallery -- all already built.
@@ -67,7 +68,7 @@ const TIERS: Tier[] = [
     },
     {
         id: "unlimited",
-        price: 179,
+        price: TIER_PRICES.unlimited,
         // No guest cap, unlimited photo uploads, the guest-facing pages in
         // all 7 supported languages, and a full year of post-wedding storage.
         ownFeatureKeys: [
@@ -97,7 +98,7 @@ const ADDONS: Addon[] = [
     { id: "rsvpApiAccess", price: 39 },
 ];
 
-const BASE_PRICE = 49; // matches TIERS.basic.price
+const BASE_PRICE = TIER_PRICES.basic;
 
 function formatEuro(amount: number) {
     return `€${amount}`;

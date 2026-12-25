@@ -508,11 +508,11 @@
       "photoUpload": "Fotoğraf yükleme",
       "photoUploadDescription": "Davetlilerin düğünden fotoğraf yüklemesine izin verin.",
       "autoApproveUploads": "Fotoğraf moderasyonunu atla",
-      "autoApproveUploadsDescription": "Davetli fotoğrafları, yönetici onayı olmadan hemen galeride görünür. Varsayılan olarak kapalıdır -- bunu açana kadar her yükleme inceleme için bekletilir.",
+      "autoApproveUploadsDescription": "Davetli fotoğrafları, yönetici onayı olmadan hemen galeride görünür. Varsayılan olarak kapalıdır — bunu açana kadar her yükleme inceleme için bekletilir.",
       "newCredentials": "Yeni giriş bilgileri",
       "newCredentialsDescription": "Yeni veya sıfırlanmış çift hesapları oluşturuldu. Bu şifreleri şimdi kaydedin çünkü bir daha gösterilmeyecekler.",
       "rsvpApiKeyLink": "RSVP API anahtarı",
-      "rsvpApiKeyLinkDescription": "Harici bir RSVP formunun kullandığı anahtarı oluşturun veya kopyalayın -- tam ayarlar sayfasından yönetilir.",
+      "rsvpApiKeyLinkDescription": "Harici bir RSVP formunun kullandığı anahtarı oluşturun veya kopyalayın — tam ayarlar sayfasından yönetilir.",
       "failedAccounts": "Şu hesaplar için hesap oluşturma veya sıfırlama başarısız oldu: {emails}",
       "saving": "Kaydediliyor…",
       "saved": "Kaydedildi",
@@ -536,7 +536,7 @@
     },
   "plan": {
     "sectionTitle": "Plan",
-    "sectionDescription": "Bu düğün gerçekte hangi fiyat planında satıldı? Bu, çiftin hangi özelliklere erişebileceğini belirler -- her planın neleri içerdiğini görmek için fiyatlandırma sayfasına bakın.",
+    "sectionDescription": "Bu düğün gerçekte hangi fiyat planında satıldı? Bu, çiftin hangi özelliklere erişebileceğini belirler — her planın neleri içerdiğini görmek için fiyatlandırma sayfasına bakın.",
     "basic": "Temel",
     "premium": "Premium",
     "unlimited": "Sınırsız",
@@ -787,15 +787,22 @@
   },
   "landing": {
     "eyebrow": "Düğün Yönetim Platformu",
+    "meta": {
+      "title": "Wedora — Oturma düzeni, RSVP ve davetli fotoğrafları",
+      "description": "Oturma düzeninizi planlayın, RSVP yanıtlarını takip edin ve davetli fotoğraflarını tek bir düğün sayfasında toplayın. Davetliler masalarını telefonlarından adlarıyla bulur. Tek seferlik ödeme, uygulama indirmeye gerek yok."
+    },
     "nav": {
       "features": "Özellikler",
       "howItWorks": "Nasıl çalışır",
       "pricing": "Fiyatlandırma",
-      "demo": "Demoyu Görüntüle"
+      "demo": "Demoyu Görüntüle",
+      "coupleLogin": "Çift girişi"
     },
     "hero": {
       "eyebrow": "Düğün Yönetim Platformu",
       "title": "Her davetli yerinde. Her an kayıt altında.",
+      "titleLineOne": "Her davetli yerinde.",
+      "titleLineTwo": "Her an kayıt altında.",
       "description": "Çiftlerin oturma düzenlerini organize ettiği, davetlilerle fotoğraf paylaştığı ve dijital bir düğün deneyimi oluşturduğu tek platform — evrak yok, karmaşa yok.",
       "primaryCta": "Demoyu Görüntüle",
       "secondaryCta": "Nasıl çalıştığını gör",
@@ -821,7 +828,7 @@
     "features": {
       "eyebrow": "Özellikler",
       "title": "Düğün gününüz için ihtiyacınız olan her şey",
-      "description": "Çiftlerin büyük günden önce genellikle uğraştığı elektronik tabloların, basılı planların ve grup sohbetlerinin yerini alan dört araç.",
+      "description": "Çiftlerin büyük günden önce genellikle uğraştığı elektronik tabloların, basılı planların ve grup sohbetlerinin yerini alan beş araç.",
       "items": {
         "guests": {
           "title": "Davetli Oturma Düzeni",
@@ -833,15 +840,17 @@
         },
         "photos": {
           "title": "Fotoğraf Galerisi",
-          "description": "Davetliler doğrudan telefonlarından fotoğraf yüklerken çift bunları yönetir ve paylaşır."
+          "description": "Davetliler doğrudan telefonlarından fotoğraf yüklerken çift bunları yönetir ve paylaşır.",
+          "newPhotos": "{count} yeni fotoğraf"
         },
         "rsvp": {
           "title": "RSVP Takibi",
-          "description": "Misafirler sitenizde doğrudan onaylar veya reddeder ve her yanıt misafir listesini anında günceller -- peşinden koşulacak elektronik tablo yok."
+          "description": "Misafirler sitenizde doğrudan onaylar veya reddeder ve her yanıt misafir listesini anında günceller — peşinden koşulacak elektronik tablo yok."
         },
         "theme": {
           "title": "Özel Tema",
-          "description": "Her düğünün kendine ait renkleri, isimleri ve genel URL'si vardır."
+          "description": "Her düğünün kendine ait renkleri, isimleri ve genel URL'si vardır.",
+          "swatchLabel": "Tema rengi"
         }
       }
     },
@@ -1044,8 +1053,8 @@
     "revokeFailed": "API anahtarı iptal edilemedi",
     "keyRevoked": "API anahtarı iptal edildi",
     "copySuccess": "Panoya kopyalandı",
-    "copyFailed": "Otomatik kopyalanamadı -- manuel olarak kopyalayın",
-    "copyNowWarning": "Bu anahtarı şimdi kopyalayın -- bir daha gösterilmeyecek.",
+    "copyFailed": "Otomatik kopyalanamadı — manuel olarak kopyalayın",
+    "copyNowWarning": "Bu anahtarı şimdi kopyalayın — bir daha gösterilmeyecek.",
     "copyKeyAriaLabel": "API anahtarını kopyala",
     "labelPlaceholder": "Etiket (isteğe bağlı, örn. \"Squarespace RSVP formu\")",
     "createKey": "Anahtar oluştur",

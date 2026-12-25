@@ -513,7 +513,7 @@
       "newCredentialsDescription": "U krijuan llogari të reja ose u rivendosën llogaritë e çiftit. Ruani këto fjalëkalime tani sepse nuk do të shfaqen përsëri.",
       "failedAccounts": "Krijimi ose rivendosja e llogarisë dështoi për: {emails}",
       "rsvpApiKeyLink": "Çelësi i API-së RSVP",
-      "rsvpApiKeyLinkDescription": "Gjenero ose kopjo çelësin që përdor një formular i jashtëm RSVP -- administrohet në faqen e plotë të cilësimeve.",
+      "rsvpApiKeyLinkDescription": "Gjenero ose kopjo çelësin që përdor një formular i jashtëm RSVP — administrohet në faqen e plotë të cilësimeve.",
       "saving": "Duke ruajtur…",
       "saved": "U ruajt",
       "saveChanges": "Ruaj ndryshimet",
@@ -536,7 +536,7 @@
     },
     "plan": {
       "sectionTitle": "Plani",
-      "sectionDescription": "Në cilën kategori çmimi u shit në të vërtetë kjo dasmë? Kjo vendos cilat funksione janë në dispozicion për çiftin -- shihni faqen e çmimeve për atë që përfshin secili plan.",
+      "sectionDescription": "Në cilën kategori çmimi u shit në të vërtetë kjo dasmë? Kjo vendos cilat funksione janë në dispozicion për çiftin — shihni faqen e çmimeve për atë që përfshin secili plan.",
       "basic": "Bazë",
       "premium": "Premium",
       "unlimited": "Pa kufi",
@@ -787,15 +787,22 @@
   },
   "landing": {
     "eyebrow": "Platformë për Menaxhim Dasmash",
+    "meta": {
+      "title": "Wedora — Sistemimi i tavolinave, RSVP dhe fotot e të ftuarve",
+      "description": "Planifikoni sistemimin e tavolinave, ndiqni përgjigjet RSVP dhe mblidhni fotot e të ftuarve në një faqe të vetme të dasmës. Të ftuarit e gjejnë tavolinën me emër, nga telefoni. Pagesë njëherëshe, pa instaluar aplikacion."
+    },
     "nav": {
       "features": "Funksionet",
       "howItWorks": "Si funksionon",
       "pricing": "Çmimet",
-      "demo": "Shiko demonstrimin"
+      "demo": "Shiko demonstrimin",
+      "coupleLogin": "Hyrja për çiftet"
     },
     "hero": {
       "eyebrow": "Platformë për Menaxhimin e Dasmave",
       "title": "Çdo i ftuar, në vendin e vet. Çdo moment, i ruajtur.",
+      "titleLineOne": "Çdo i ftuar, në vendin e vet.",
+      "titleLineTwo": "Çdo moment, i ruajtur.",
       "description": "Një platformë e vetme ku çiftet organizojnë sistemimin e tavolinave, ndajnë foto me të ftuarit dhe krijojnë një përvojë digjitale për dasmën e tyre — pa letra, pa kaos.",
       "primaryCta": "Shiko Demonstrimin",
       "secondaryCta": "Shiko si funksionon",
@@ -821,7 +828,7 @@
     "features": {
       "eyebrow": "Funksionet",
       "title": "Gjithçka që i duhet ditës suaj të dasmës",
-      "description": "Katër mjete që zëvendësojnë tabelat, planet e printuara dhe bisedat në grup që çiftet zakonisht menaxhojnë para ditës së madhe.",
+      "description": "Pesë mjete që zëvendësojnë tabelat, planet e printuara dhe bisedat në grup që çiftet zakonisht menaxhojnë para ditës së madhe.",
       "items": {
         "guests": {
           "title": "Sistemimi i të Ftuarve",
@@ -833,15 +840,17 @@
         },
         "photos": {
           "title": "Galeria e Fotove",
-          "description": "Të ftuarit ngarkojnë foto direkt nga telefoni, ndërsa çifti i menaxhon dhe i shpërndan."
+          "description": "Të ftuarit ngarkojnë foto direkt nga telefoni, ndërsa çifti i menaxhon dhe i shpërndan.",
+          "newPhotos": "{count} foto të reja"
         },
         "rsvp": {
           "title": "Ndjekja e RSVP",
-          "description": "Të ftuarit konfirmojnë ose refuzojnë direkt në faqen tuaj, dhe çdo përgjigje përditëson menjëherë listën e të ftuarve -- pa spreadsheet për të ndjekur."
+          "description": "Të ftuarit konfirmojnë ose refuzojnë direkt në faqen tuaj, dhe çdo përgjigje përditëson menjëherë listën e të ftuarve — pa spreadsheet për të ndjekur."
         },
         "theme": {
           "title": "Temë e Personalizuar",
-          "description": "Çdo dasmë merr ngjyrat, emrat dhe URL-në e vet publike."
+          "description": "Çdo dasmë merr ngjyrat, emrat dhe URL-në e vet publike.",
+          "swatchLabel": "Ngjyra e temës"
         }
       }
     },
@@ -1044,8 +1053,8 @@
     "revokeFailed": "Shfuqizimi i çelësit API dështoi",
     "keyRevoked": "Çelësi API u shfuqizua",
     "copySuccess": "U kopjua në clipboard",
-    "copyFailed": "Nuk mund të kopjohej automatikisht -- kopjojeni manualisht",
-    "copyNowWarning": "Kopjojeni këtë çelës tani -- nuk do të shfaqet përsëri.",
+    "copyFailed": "Nuk mund të kopjohej automatikisht — kopjojeni manualisht",
+    "copyNowWarning": "Kopjojeni këtë çelës tani — nuk do të shfaqet përsëri.",
     "copyKeyAriaLabel": "Kopjo çelësin API",
     "labelPlaceholder": "Etiketa (opsionale, p.sh. \"Formulari RSVP i Squarespace\")",
     "createKey": "Krijo çelës",

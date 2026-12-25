@@ -508,12 +508,12 @@
       "photoUpload": "Caricamento foto",
       "photoUploadDescription": "Consenti agli invitati di caricare foto dal matrimonio.",
       "autoApproveUploads": "Salta la moderazione delle foto",
-      "autoApproveUploadsDescription": "Le foto degli invitati appaiono immediatamente nella galleria, senza l'approvazione di un amministratore. Disattivato per impostazione predefinita -- ogni caricamento viene trattenuto per la revisione finché non attivi questa opzione.",
+      "autoApproveUploadsDescription": "Le foto degli invitati appaiono immediatamente nella galleria, senza l'approvazione di un amministratore. Disattivato per impostazione predefinita — ogni caricamento viene trattenuto per la revisione finché non attivi questa opzione.",
       "newCredentials": "Nuove credenziali di accesso",
       "newCredentialsDescription": "Sono stati creati nuovi account della coppia o reimpostati. Salva queste password ora perché non verranno più mostrate.",
       "failedAccounts": "Creazione o reimpostazione dell'account non riuscita per: {emails}",
       "rsvpApiKeyLink": "Chiave API RSVP",
-      "rsvpApiKeyLinkDescription": "Genera o copia la chiave utilizzata da un modulo RSVP esterno -- gestita nella pagina completa delle impostazioni.",
+      "rsvpApiKeyLinkDescription": "Genera o copia la chiave utilizzata da un modulo RSVP esterno — gestita nella pagina completa delle impostazioni.",
       "saving": "Salvataggio…",
       "saved": "Salvato",
       "saveChanges": "Salva modifiche",
@@ -536,7 +536,7 @@
     },
     "plan": {
       "sectionTitle": "Piano",
-      "sectionDescription": "Su quale piano tariffario è stato effettivamente venduto questo matrimonio? Questo determina quali funzionalità sono disponibili per la coppia -- consulta la pagina prezzi per ciò che include ogni piano.",
+      "sectionDescription": "Su quale piano tariffario è stato effettivamente venduto questo matrimonio? Questo determina quali funzionalità sono disponibili per la coppia — consulta la pagina prezzi per ciò che include ogni piano.",
       "basic": "Base",
       "premium": "Premium",
       "unlimited": "Illimitato",
@@ -787,15 +787,22 @@
   },
   "landing": {
     "eyebrow": "Piattaforma per la gestione dei matrimoni",
+    "meta": {
+      "title": "Wedora — Posti a sedere, RSVP e foto degli invitati",
+      "description": "Organizza i posti a sedere, segui gli RSVP e raccogli le foto degli invitati in un'unica pagina del matrimonio. Gli invitati trovano il tavolo cercando il proprio nome dal telefono. Pagamento unico, nessuna app da installare."
+    },
     "nav": {
       "features": "Funzionalità",
       "howItWorks": "Come funziona",
       "pricing": "Prezzi",
-      "demo": "Visualizza demo"
+      "demo": "Visualizza demo",
+      "coupleLogin": "Accesso sposi"
     },
     "hero": {
       "eyebrow": "Piattaforma per la gestione dei matrimoni",
       "title": "Ogni invitato al suo posto. Ogni momento salvato.",
+      "titleLineOne": "Ogni invitato al suo posto.",
+      "titleLineTwo": "Ogni momento salvato.",
       "description": "Un'unica piattaforma dove le coppie organizzano i posti a sedere, condividono foto con gli invitati e creano un'esperienza di matrimonio digitale — senza scartoffie, senza caos.",
       "primaryCta": "Visualizza demo",
       "secondaryCta": "Scopri come funziona",
@@ -821,7 +828,7 @@
     "features": {
       "eyebrow": "Funzionalità",
       "title": "Tutto ciò che serve per il giorno del tuo matrimonio",
-      "description": "Quattro strumenti che sostituiscono i fogli di calcolo, le planimetrie stampate e le chat di gruppo che le coppie di solito gestiscono prima del grande giorno.",
+      "description": "Cinque strumenti che sostituiscono i fogli di calcolo, le planimetrie stampate e le chat di gruppo che le coppie di solito gestiscono prima del grande giorno.",
       "items": {
         "guests": {
           "title": "Posti degli invitati",
@@ -833,15 +840,17 @@
         },
         "photos": {
           "title": "Galleria fotografica",
-          "description": "Gli invitati caricano foto direttamente dai loro telefoni mentre la coppia le gestisce e le condivide."
+          "description": "Gli invitati caricano foto direttamente dai loro telefoni mentre la coppia le gestisce e le condivide.",
+          "newPhotos": "{count} nuove foto"
         },
         "rsvp": {
           "title": "Monitoraggio RSVP",
-          "description": "Gli invitati confermano o declinano direttamente sul tuo sito, e ogni risposta aggiorna istantaneamente la lista degli invitati -- niente più fogli di calcolo da inseguire."
+          "description": "Gli invitati confermano o declinano direttamente sul tuo sito, e ogni risposta aggiorna istantaneamente la lista degli invitati — niente più fogli di calcolo da inseguire."
         },
         "theme": {
           "title": "Tema personalizzato",
-          "description": "Ogni matrimonio ha i propri colori, nomi e URL pubblico."
+          "description": "Ogni matrimonio ha i propri colori, nomi e URL pubblico.",
+          "swatchLabel": "Colore del tema"
         }
       }
     },
@@ -1044,8 +1053,8 @@
     "revokeFailed": "Impossibile revocare la chiave API",
     "keyRevoked": "Chiave API revocata",
     "copySuccess": "Copiato negli appunti",
-    "copyFailed": "Impossibile copiare automaticamente -- copia manualmente",
-    "copyNowWarning": "Copia questa chiave ora -- non verrà più mostrata.",
+    "copyFailed": "Impossibile copiare automaticamente — copia manualmente",
+    "copyNowWarning": "Copia questa chiave ora — non verrà più mostrata.",
     "copyKeyAriaLabel": "Copia chiave API",
     "labelPlaceholder": "Etichetta (opzionale, es. \"Modulo RSVP Squarespace\")",
     "createKey": "Crea chiave",

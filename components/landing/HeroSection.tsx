@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import {Link} from '@/lib/navigation'
 import {ArrowRight, Check} from 'lucide-react'
 import {getTranslations} from 'next-intl/server'
 import {DashboardPreview} from "@/components/landing/DashboardMetric";
@@ -14,13 +14,13 @@ export async function HeroSection() {
     ]
 
     return (
-        <section className="relative px-6 pb-24 pt-40 lg:pb-32 lg:pt-48">
+        <section className="relative px-6 pb-20 pt-36 lg:pb-28 lg:pt-44">
             <div
                 aria-hidden
                 className="absolute left-1/2 top-20 h-[600px] w-[900px] -translate-x-1/2 rounded-full bg-[hsl(var(--blush))]/35 blur-[140px]"
             />
 
-            <div className="relative mx-auto grid max-w-7xl items-center gap-16 lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="relative mx-auto grid max-w-7xl items-center gap-16 lg:grid-cols-[1fr_1.05fr] lg:gap-12 xl:gap-16">
                 {/* HERO COPY */}
                 <div className="max-w-xl">
                     <div
@@ -30,8 +30,10 @@ export async function HeroSection() {
     </span>
                     </div>
 
-                    <h1 className="max-w-2xl font-serif text-[3.45rem] font-light leading-[0.97] tracking-[-0.035em] sm:text-6xl lg:text-[5.1rem]">
-                        {t('hero.title')}
+                    {/* One sentence per line; long translations wrap inside their own line. */}
+                    <h1 className="font-serif text-[2.7rem] font-light leading-[1.02] tracking-[-0.03em] [text-wrap:balance] sm:text-6xl lg:text-[4.1rem] xl:text-[4.6rem]">
+                        <span className="block">{t('hero.titleLineOne')}</span>
+                        <span className="block">{t('hero.titleLineTwo')}</span>
                     </h1>
 
                     <p className="mt-7 max-w-lg text-base leading-7 text-muted-foreground md:text-lg md:leading-8">
@@ -44,9 +46,9 @@ export async function HeroSection() {
                             <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1"/>
                         </Link>
 
-                        <Link href="#how-it-works" className="btn-secondary">
+                        <a href="#how-it-works" className="btn-secondary">
                             {t('hero.secondaryCta')}
-                        </Link>
+                        </a>
                     </div>
 
                     <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">

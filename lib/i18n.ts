@@ -12,3 +12,20 @@ export const localeNames: Record<Locale, string> = {
     sq: 'Shqip',
     mk: 'Македонски'
 };
+
+
+/*
+ * Top-level message namespaces that client components on guest-facing and
+ * marketing pages read. Everything else (dashboard, admin forms, login…)
+ * is only sent to the browser inside the admin and couple areas.
+ */
+export const publicMessageNamespaces = [
+    'common',
+    'errors',
+    'gallery',
+    'guestLink',
+    'pricing',
+    'seating',
+    'validation',
+    'wedding',
+] as const;

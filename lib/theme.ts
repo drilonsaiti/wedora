@@ -101,6 +101,46 @@ export function generateWeddingTheme(
 
 /*
  * ============================================
+ * DARK MODE
+ *
+ * The same wedding hue, tuned like the global
+ * .dark palette in globals.css: a lighter main
+ * color that reads on dark surfaces, and deep
+ * (not near-white) accent and glow colors.
+ * --dark is left to the global dark palette.
+ * ============================================
+ */
+export function generateWeddingDarkTheme(
+    hue: number
+): Omit<WeddingThemeVars, '--dark'> {
+    const clampedHue = Math.max(0, Math.min(360, hue))
+
+    return {
+        '--primary': `${clampedHue} 48% 66%`,
+        '--primary-foreground': '24 18% 10%',
+        '--accent': `${clampedHue} 28% 20%`,
+        '--accent-foreground': `${clampedHue} 48% 82%`,
+        '--ring': `${clampedHue} 48% 66%`,
+        '--blush': `${clampedHue} 28% 28%`,
+        '--gold': '38 55% 64%',
+    }
+}
+
+/*
+ * The <style> content a wedding page injects. The light values go on
+ * :root; the dark values need the .dark class, otherwise this later :root
+ * rule would override the global dark palette with light-mode colors.
+ */
+export function weddingThemeCss(hue: number): string {
+    const declarations = (vars: object) =>
+        Object.entries(vars).map(([name, value]) => `${name}: ${value};`).join(' ')
+
+    return `:root { ${declarations(generateWeddingTheme(hue))} } `
+        + `:root.dark { ${declarations(generateWeddingDarkTheme(hue))} }`
+}
+
+/*
+ * ============================================
  * COLOR PRESETS
  *
  * Only stable IDs are stored here.

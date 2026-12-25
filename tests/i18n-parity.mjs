@@ -39,4 +39,50 @@ for (const dir of ["app", "components"]) {
     }
 }
 assert.deepEqual([...missingCalls], [], "Some translation calls refer to missing keys");
-console.log("Translation keys match across all seven locales, and literal calls resolve to catalog entries.");
+
+/*
+ * Guest-facing pages only receive publicMessageNamespaces in the browser
+ * (app/[locale]/layout.tsx). Walk every module those pages can load and
+ * make sure none of them reads a namespace outside that list.
+ */
+import { existsSync, statSync } from "node:fs";
+import path from "node:path";
+
+const publicNamespaces = new Set(
+    /publicMessageNamespaces\s*=\s*\[([^\]]*)\]/.exec(await readFile("lib/i18n.ts", "utf8"))[1]
+        .match(/['"]([^'"]+)['"]/g).map((name) => name.slice(1, -1)),
+);
+const resolveImport = (from, specifier) => {
+    const base = specifier.startsWith("@/") ? specifier.slice(2)
+        : specifier.startsWith(".") ? path.join(path.dirname(from), specifier) : null;
+    if (!base) return null;
+    for (const candidate of [base, `${base}.tsx`, `${base}.ts`, `${base}/index.tsx`, `${base}/index.ts`]) {
+        if (existsSync(candidate) && statSync(candidate).isFile()) return path.normalize(candidate);
+    }
+    return null;
+};
+const privateArea = /^app\/\[locale\]\/(admin|couple)\//;
+const entries = (await readdir("app/[locale]", { recursive: true }))
+    .map((name) => `app/[locale]/${name}`.replaceAll("\\", "/"))
+    .filter((name) => /\.tsx?$/.test(name) && !privateArea.test(name));
+const seen = new Set();
+const outsidePublicList = new Set();
+const queue = [...entries];
+while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = await readFile(file, "utf8");
+    for (const [, namespace] of source.matchAll(/useTranslations\(\s*(?:['"]([^'"]*)['"])?\s*\)/g)) {
+        const root = namespace?.split(".")[0];
+        if (!root || !publicNamespaces.has(root)) outsidePublicList.add(`${file}: ${namespace ?? "(whole catalog)"}`);
+    }
+    for (const [, specifier] of source.matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)) {
+        const target = resolveImport(file, specifier);
+        if (target && !seen.has(target)) queue.push(target);
+    }
+}
+assert.deepEqual([...outsidePublicList], [],
+    "Guest-facing code reads a namespace missing from publicMessageNamespaces in lib/i18n.ts");
+
+console.log("Translation keys match across all seven locales, literal calls resolve to catalog entries, and guest-facing pages only use public namespaces.");

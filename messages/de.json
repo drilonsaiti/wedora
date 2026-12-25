@@ -309,7 +309,7 @@
       "newCredentialsDescription": "Neue oder zurückgesetzte Konten für das Brautpaar wurden erstellt. Speichere diese Passwörter jetzt, da sie später nicht erneut angezeigt werden.",
       "failedAccounts": "Kontoerstellung oder Zurücksetzung fehlgeschlagen für: {emails}",
       "rsvpApiKeyLink": "RSVP-API-Schlüssel",
-      "rsvpApiKeyLinkDescription": "Generieren oder kopieren Sie den Schlüssel, den ein externes RSVP-Formular verwendet -- verwaltet auf der vollständigen Einstellungsseite.",
+      "rsvpApiKeyLinkDescription": "Generieren oder kopieren Sie den Schlüssel, den ein externes RSVP-Formular verwendet — verwaltet auf der vollständigen Einstellungsseite.",
       "saving": "Wird gespeichert…",
       "saved": "Gespeichert",
       "saveChanges": "Änderungen speichern",
@@ -346,7 +346,7 @@
     "quickEdit": "Schnellbearbeitung",
     "plan": {
       "sectionTitle": "Tarif",
-      "sectionDescription": "Für welchen Preistarif wurde diese Hochzeit tatsächlich verkauft? Das entscheidet, welche Funktionen dem Paar zur Verfügung stehen -- siehe Preisseite, was jeder Tarif enthält.",
+      "sectionDescription": "Für welchen Preistarif wurde diese Hochzeit tatsächlich verkauft? Das entscheidet, welche Funktionen dem Paar zur Verfügung stehen — siehe Preisseite, was jeder Tarif enthält.",
       "basic": "Basic",
       "premium": "Premium",
       "unlimited": "Unlimited",
@@ -598,10 +598,16 @@
 
   "landing": {
     "eyebrow": "Plattform für Hochzeitsmanagement",
+    "meta": {
+      "title": "Wedora — Sitzordnung, RSVP und Gästefotos zur Hochzeit",
+      "description": "Sitzordnung planen, Rückmeldungen verfolgen und Gästefotos sammeln – auf einer Hochzeitsseite. Gäste finden ihren Tisch per Namen am Handy. Einmalige Zahlung, keine App erforderlich."
+    },
     "hero": {
       "description": "Eine Plattform, auf der Paare ihre Sitzordnung organisieren, Fotos mit Gästen teilen und ein digitales Hochzeitserlebnis schaffen — ohne Papierkram, ohne Chaos.",
       "eyebrow": "Plattform für Hochzeitsmanagement",
       "title": "Jeder Gast platziert. Jeder Moment festgehalten.",
+      "titleLineOne": "Jeder Gast platziert.",
+      "titleLineTwo": "Jeder Moment festgehalten.",
       "primaryCta": "Demo ansehen",
       "secondaryCta": "So funktioniert es",
       "pointOne": "Keine App erforderlich",
@@ -620,20 +626,22 @@
         },
         "photos": {
           "title": "Fotogalerie",
-          "description": "Gäste laden Fotos direkt von ihrem Smartphone hoch, während das Brautpaar sie verwaltet und teilt."
+          "description": "Gäste laden Fotos direkt von ihrem Smartphone hoch, während das Brautpaar sie verwaltet und teilt.",
+          "newPhotos": "{count} neue Fotos"
         },
         "rsvp": {
           "title": "RSVP-Verfolgung",
-          "description": "Gäste bestätigen oder lehnen direkt auf Ihrer Seite ab, und jede Antwort aktualisiert die Gästeliste sofort -- keine Tabelle, der Sie hinterherjagen müssen."
+          "description": "Gäste bestätigen oder lehnen direkt auf Ihrer Seite ab, und jede Antwort aktualisiert die Gästeliste sofort — keine Tabelle, der Sie hinterherjagen müssen."
         },
         "theme": {
           "title": "Individuelles Design",
-          "description": "Jede Hochzeit erhält eigene Farben, Namen und eine öffentliche URL."
+          "description": "Jede Hochzeit erhält eigene Farben, Namen und eine öffentliche URL.",
+          "swatchLabel": "Themenfarbe"
         }
       },
       "eyebrow": "Funktionen",
       "title": "Alles, was euer Hochzeitstag braucht",
-      "description": "Vier Werkzeuge ersetzen Tabellen, gedruckte Sitzpläne und Gruppenchats, die Paare vor dem grossen Tag sonst parallel verwalten."
+      "description": "Fünf Werkzeuge ersetzen Tabellen, gedruckte Sitzpläne und Gruppenchats, die Paare vor dem grossen Tag sonst parallel verwalten."
     },
     "contact": {
       "eyebrow": "Kontakt",
@@ -644,7 +652,8 @@
       "pricing": "Preise",
       "features": "Funktionen",
       "howItWorks": "So funktioniert es",
-      "demo": "Demo ansehen"
+      "demo": "Demo ansehen",
+      "coupleLogin": "Login für Paare"
     },
     "preview": {
       "yourTable": "Dein Tisch",
@@ -1045,8 +1054,8 @@
     "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden",
     "keyRevoked": "API-Schlüssel widerrufen",
     "copySuccess": "In die Zwischenablage kopiert",
-    "copyFailed": "Kopieren nicht möglich -- bitte manuell kopieren",
-    "copyNowWarning": "Kopieren Sie diesen Schlüssel jetzt -- er wird nicht erneut angezeigt.",
+    "copyFailed": "Kopieren nicht möglich — bitte manuell kopieren",
+    "copyNowWarning": "Kopieren Sie diesen Schlüssel jetzt — er wird nicht erneut angezeigt.",
     "copyKeyAriaLabel": "API-Schlüssel kopieren",
     "labelPlaceholder": "Bezeichnung (optional, z. B. \"Squarespace RSVP-Formular\")",
     "createKey": "Schlüssel erstellen",

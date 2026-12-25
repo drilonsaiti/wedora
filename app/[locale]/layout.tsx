@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { Cormorant_Garamond, Geist, Jost } from "next/font/google";
+import { Cormorant_Garamond, Jost } from "next/font/google";
 import "../globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/contexts/theme-provider";
 import { NextIntlClientProvider } from "next-intl";
-import { getMessages } from "next-intl/server";
-import { locales } from "@/lib/i18n";
+import { getMessages, getTranslations } from "next-intl/server";
+import { locales, publicMessageNamespaces } from "@/lib/i18n";
+import { siteUrl } from "@/lib/site";
 import { notFound } from "next/navigation";
 import { Toaster } from "sonner";
 import { headers } from "next/headers";
-
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 const cormorant = Cormorant_Garamond({
     subsets: ["latin"],
@@ -27,10 +26,33 @@ const jost = Jost({
     display: "swap",
 });
 
-export const metadata: Metadata = {
-    title: "Wedding Photos",
-    description: "Share your wedding memories",
-};
+export async function generateMetadata({
+    params,
+}: {
+    params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+    const { locale } = await params;
+    if (!locales.some((entry) => entry === locale)) return {};
+
+    const t = await getTranslations({ locale, namespace: "landing.meta" });
+    const title = t("title");
+    const description = t("description");
+
+    return {
+        metadataBase: new URL(siteUrl()),
+        title: { default: title, template: "%s · Wedora" },
+        description,
+        applicationName: "Wedora",
+        openGraph: { type: "website", siteName: "Wedora", locale, title, description },
+        twitter: { card: "summary_large_image", title, description },
+        /*
+         * Private by default. Wedding pages, personal RSVP links, galleries
+         * and the admin area must never show up in search results; only the
+         * marketing pages opt back in.
+         */
+        robots: { index: false, follow: false },
+    };
+}
 
 export default async function RootLayout({
                                              children,
@@ -48,9 +70,16 @@ export default async function RootLayout({
         notFound();
     }
 
-    // Providing all messages to the client
-    // side is the easiest way to get started
-    const messages = await getMessages();
+    /*
+     * Only the namespaces guest-facing client components use are sent to
+     * the browser here. The admin and couple layouts provide the full
+     * catalog for their own pages (tests/i18n-parity.mjs keeps this list
+     * honest).
+     */
+    const allMessages = await getMessages();
+    const messages = Object.fromEntries(
+        publicMessageNamespaces.filter((name) => name in allMessages).map((name) => [name, allMessages[name]]),
+    );
 
     // The locale proxy assigns a fresh nonce to each page request.
     const nonce = (await headers()).get("x-nonce") ?? undefined;
@@ -62,7 +91,6 @@ export default async function RootLayout({
                 cormorant.variable,
                 jost.variable,
                 "font-sans",
-                geist.variable,
             )}
             suppressHydrationWarning
         >

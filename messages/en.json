@@ -508,11 +508,11 @@
       "photoUpload": "Photo upload",
       "photoUploadDescription": "Allow guests to upload photos from the wedding.",
       "autoApproveUploads": "Skip photo moderation",
-      "autoApproveUploadsDescription": "Guest photos appear in the gallery immediately, without an admin approving them first. Off by default -- every upload is held for review until you turn this on.",
+      "autoApproveUploadsDescription": "Guest photos appear in the gallery immediately, without an admin approving them first. Off by default — every upload is held for review until you turn this on.",
       "newCredentials": "New login credentials",
       "newCredentialsDescription": "New or reset couple accounts were created. Save these passwords now because they will not be shown again.",
       "rsvpApiKeyLink": "RSVP API key",
-      "rsvpApiKeyLinkDescription": "Generate or copy the key an external RSVP form uses -- managed on the full settings page.",
+      "rsvpApiKeyLinkDescription": "Generate or copy the key an external RSVP form uses — managed on the full settings page.",
       "failedAccounts": "Account creation or reset failed for: {emails}",
       "saving": "Saving…",
       "saved": "Saved",
@@ -536,7 +536,7 @@
     },
     "plan": {
       "sectionTitle": "Plan",
-      "sectionDescription": "Which pricing tier was this wedding actually sold on? This decides which features are available to the couple -- see the pricing page for what each tier includes.",
+      "sectionDescription": "Which pricing tier was this wedding actually sold on? This decides which features are available to the couple — see the pricing page for what each tier includes.",
       "basic": "Basic",
       "premium": "Premium",
       "unlimited": "Unlimited",
@@ -818,15 +818,22 @@
   },
   "landing": {
     "eyebrow": "Wedding Management Platform",
+    "meta": {
+      "title": "Wedora — Wedding seating, RSVPs and guest photos",
+      "description": "Plan your seating, track RSVPs and collect guest photos on one wedding page. Guests find their table by name on their phone. One-time payment, no app to install."
+    },
     "nav": {
       "features": "Features",
       "howItWorks": "How it works",
       "pricing": "Pricing",
-      "demo": "View demo"
+      "demo": "View demo",
+      "coupleLogin": "Couple login"
     },
     "hero": {
       "eyebrow": "Wedding Management Platform",
       "title": "Every guest, seated. Every moment, saved.",
+      "titleLineOne": "Every guest, seated.",
+      "titleLineTwo": "Every moment, saved.",
       "description": "One platform where couples organize their seating, share photos with guests, and create a digital wedding experience — without paperwork, without chaos.",
       "primaryCta": "View Demo",
       "secondaryCta": "See how it works",
@@ -852,7 +859,7 @@
     "features": {
       "eyebrow": "Features",
       "title": "Everything your wedding day needs",
-      "description": "Four tools that replace the spreadsheets, printed charts, and group chats couples usually juggle before the big day.",
+      "description": "Five tools that replace the spreadsheets, printed charts, and group chats couples usually juggle before the big day.",
       "items": {
         "guests": {
           "title": "Guest Seating",
@@ -864,15 +871,17 @@
         },
         "photos": {
           "title": "Photo Gallery",
-          "description": "Guests upload photos directly from their phones while the couple manages and shares them."
+          "description": "Guests upload photos directly from their phones while the couple manages and shares them.",
+          "newPhotos": "{count} new photos"
         },
         "rsvp": {
           "title": "RSVP Tracking",
-          "description": "Guests confirm or decline right on your site, and every response updates the guest list instantly -- no spreadsheet to chase."
+          "description": "Guests confirm or decline right on your site, and every response updates the guest list instantly — no spreadsheet to chase."
         },
         "theme": {
           "title": "Custom Theme",
-          "description": "Every wedding gets its own colors, names, and public URL."
+          "description": "Every wedding gets its own colors, names, and public URL.",
+          "swatchLabel": "Theme color"
         }
       }
     },
@@ -1075,8 +1084,8 @@
     "revokeFailed": "Failed to revoke API key",
     "keyRevoked": "API key revoked",
     "copySuccess": "Copied to clipboard",
-    "copyFailed": "Could not copy automatically -- copy it manually",
-    "copyNowWarning": "Copy this key now -- it will not be shown again.",
+    "copyFailed": "Could not copy automatically — copy it manually",
+    "copyNowWarning": "Copy this key now — it will not be shown again.",
     "copyKeyAriaLabel": "Copy API key",
     "labelPlaceholder": "Label (optional, e.g. \"Squarespace RSVP form\")",
     "createKey": "Create key",

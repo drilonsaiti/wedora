@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/lib/navigation";
 import { ArrowRight, Heart } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
@@ -26,17 +26,17 @@ export async function SiteHeader() {
                 </Link>
 
                 <nav className="hidden items-center gap-7 md:flex">
-                    <Link href="#features" className="nav-link">
+                    <a href="#features" className="nav-link">
                         {t("nav.features")}
-                    </Link>
+                    </a>
 
-                    <Link href="#how-it-works" className="nav-link">
+                    <a href="#how-it-works" className="nav-link">
                         {t("nav.howItWorks")}
-                    </Link>
+                    </a>
 
-                    <Link href="#pricing" className="nav-link">
+                    <a href="#pricing" className="nav-link">
                         {t("nav.pricing")}
-                    </Link>
+                    </a>
                 </nav>
 
                 <div className="flex items-center gap-1.5 sm:gap-2">

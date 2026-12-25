@@ -10,3 +10,4 @@ supabase/.temp
 supabase/.temp/*
 .idea/
 coverage/
+*.patch
