@@ -4,6 +4,7 @@ import { expireDueWeddingAlbums } from "@/lib/photo-retention";
 import { hasCronSecret } from "@/lib/cron-auth";
 import { processPhotoZipJob } from "@/lib/photo-zip-job";
 import { drainRsvpNotifications } from "@/lib/rsvp-notifications";
+import { drainWeddingReminders } from "@/lib/wedding-reminders";
 import { drainPhotoUploadNotifications } from "@/lib/photo-notifications";
 import { drainRemovedCoupleAccounts } from "@/lib/account-deletions";
 import { drainAbandonedUploads, drainStorageDeletions } from "@/lib/storage-deletions";
@@ -40,7 +41,7 @@ async function handle(request: Request) {
     const signal = AbortSignal.timeout(STOP_AFTER_MS);
     try {
         const tasks = await Promise.allSettled([collectExpiredJobs(service), drainStorageDeletions(service), drainRsvpNotifications(service),
-            drainPhotoUploadNotifications(service), drainRemovedCoupleAccounts(service), drainAbandonedUploads(service), expireDueWeddingAlbums(service, Date.now() + 4000)]);
+            drainWeddingReminders(service), drainPhotoUploadNotifications(service), drainRemovedCoupleAccounts(service), drainAbandonedUploads(service), expireDueWeddingAlbums(service, Date.now() + 4000)]);
         if (tasks.some(({ status }) => status === "rejected")) console.error("One or more maintenance batches need retry");
 
         const { data, error } = await service.rpc("claim_photo_zip_export");

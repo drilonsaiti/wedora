@@ -174,11 +174,11 @@ function applyAddon(
     }
 }
 
-function isPlanId(value: string): value is PlanId {
-    return (PLAN_IDS as readonly string[]).includes(value);
+export function isPlanId(value: string | null | undefined): value is PlanId {
+    return !!value && (PLAN_IDS as readonly string[]).includes(value);
 }
 
-function isAddonId(value: string): value is AddonId {
+export function isAddonId(value: string): value is AddonId {
     return (ADDON_IDS as readonly string[]).includes(value);
 }
 

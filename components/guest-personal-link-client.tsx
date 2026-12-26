@@ -1,14 +1,15 @@
 "use client";
 
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, type ReactNode, useState, useTransition } from "react";
 
 import { Armchair, Check, Heart, Loader2, MapPin } from "lucide-react";
-import { useTranslations, useFormatter } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 import { submitGuestRsvpByTokenAction } from "@/actions/rsvp";
 import { GuestAvatar } from "@/components/guest-avatar";
 import { VenueMap } from "@/components/venue-map";
+import { formatDay } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import type {
     PersonalLinkGuest,
@@ -25,6 +26,11 @@ interface GuestPersonalLinkClientProps {
     venueElements: VenueElement[];
     groomName: string;
     brideName: string;
+    /** Last day for a reply, "2027-05-01". */
+    rsvpDeadline: string | null;
+    rsvpClosed: boolean;
+    /** Rendered on the server: date, place and programme. */
+    eventDetails: ReactNode;
 }
 
 const STATUS_OPTIONS: RsvpStatus[] = ["confirmed", "declined", "pending"];
@@ -37,9 +43,12 @@ export function GuestPersonalLinkClient({
                                             venueElements,
                                             groomName,
                                             brideName,
+                                            rsvpDeadline,
+                                            rsvpClosed,
+                                            eventDetails,
                                         }: GuestPersonalLinkClientProps) {
     const t = useTranslations("guestLink");
-    const format = useFormatter();
+    const locale = useLocale();
 
     const [isPending, startTransition] = useTransition();
 
@@ -53,6 +62,11 @@ export function GuestPersonalLinkClient({
 
     const [version, setVersion] = useState(guest.rsvp_version);
     const [respondedAt, setRespondedAt] = useState(guest.rsvp_responded_at);
+    // The page may stay open past the deadline; the server then refuses the reply.
+    const [closed, setClosed] = useState(rsvpClosed);
+    // What is stored, as opposed to what is being edited in the form.
+    const [saved, setSaved] = useState({ status: guest.rsvp_status, partySize: guest.rsvp_party_size });
+    const deadlineText = rsvpDeadline && formatDay(locale, rsvpDeadline);
 
     const seatNumber =
         guest.table_seats?.seat_index != null
@@ -76,13 +90,15 @@ export function GuestPersonalLinkClient({
             });
 
             if (!result.success) {
-                toast.error(t("submitError"));
+                if (result.closed) setClosed(true);
+                else toast.error(t("submitError"));
 
                 return;
             }
 
             setVersion(result.version ?? version);
             setRespondedAt(result.respondedAt ?? null);
+            setSaved({ status, partySize: status === "confirmed" ? Math.max(1, parsedPartySize ?? 1) : null });
             if (status !== "confirmed") setPartySize("");
             if (status === "pending") setNote("");
 
@@ -120,11 +136,13 @@ export function GuestPersonalLinkClient({
                 <div className="mx-auto flex flex-col items-center gap-3">
                     <GuestAvatar initials={initials} size="lg" />
 
-                    <h1 className="font-serif text-3xl font-light tracking-[-0.02em] text-foreground">
+                    <h1 className="max-w-full font-serif text-3xl font-light [overflow-wrap:anywhere] tracking-[-0.02em] text-foreground">
                         {guest.first_name} {guest.last_name}
                     </h1>
                 </div>
             </header>
+
+            {eventDetails}
 
             {/* =====================================
                 SEAT ASSIGNMENT
@@ -190,8 +208,21 @@ export function GuestPersonalLinkClient({
                     {t("rsvpTitle")}
                 </p>
 
+                {closed ? (
+                    <div role="status" className="mt-2 space-y-2 text-sm leading-6">
+                        <p className="font-serif text-xl leading-snug text-foreground">
+                            {t(`rsvpStatus.${saved.status}`)}
+                            {saved.status === "confirmed" && saved.partySize !== null && saved.partySize > 1 &&
+                                ` (${saved.partySize})`}
+                        </p>
+                        <p className="text-muted-foreground">
+                            {deadlineText ? t("closedOn", { date: deadlineText }) : t("closed")}
+                        </p>
+                    </div>
+                ) : (<>
                 <p className="mt-1 text-sm text-muted-foreground">
                     {t("rsvpDescription")}
+                    {deadlineText && ` ${t("replyBy", { date: deadlineText })}`}
                 </p>
 
                 <form onSubmit={handleSubmit} className="mt-5 space-y-4">
@@ -227,7 +258,7 @@ export function GuestPersonalLinkClient({
                             <input
                                 id="party-size"
                                 type="number"
-                                min={0}
+                                min={1}
                                 max={50}
                                 inputMode="numeric"
                                 value={partySize}
@@ -274,11 +305,12 @@ export function GuestPersonalLinkClient({
                     {respondedAt && (
                         <p className="text-center text-xs text-muted-foreground">
                             {t("lastResponded", {
-                                date: format.dateTime(new Date(respondedAt), { dateStyle: "medium" }),
+                                date: formatDay(locale, respondedAt, { month: "short" }),
                             })}
                         </p>
                     )}
                 </form>
+                </>)}
             </section>
         </div>
     );

@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 
 import { getWeddingBySlug } from "@/lib/public-wedding";
 import { BottomNav } from "@/components/bottom-nav";
+import { EventDetails } from "@/components/event-details";
 import { HomeSearch } from "@/components/home-search";
+import { formatDay } from "@/lib/dates";
 import { Link } from "@/lib/navigation";
 
 type Props = {
@@ -23,7 +25,7 @@ export default async function HomePage({ params }: Props) {
         notFound();
     }
 
-    const t = await getTranslations("wedding");
+    const [t, guest] = await Promise.all([getTranslations("wedding"), getTranslations("guestLink")]);
 
     const settings = wedding.wedding_settings;
 
@@ -60,12 +62,19 @@ export default async function HomePage({ params }: Props) {
 
                 {wedding.wedding_date && (
                     <p className="mb-8 font-serif text-lg italic text-muted-foreground">
-                        {new Intl.DateTimeFormat(locale, {
-                            day: "numeric",
-                            month: "long",
-                            year: "numeric",
-                        }).format(new Date(wedding.wedding_date))}
+                        {formatDay(locale, wedding.wedding_date)}
                     </p>
+                )}
+
+                {settings && (
+                    <EventDetails
+                        locale={locale}
+                        slug={slug}
+                        title={guest("weddingOf", { bride: wedding.bride_name ?? "", groom: wedding.groom_name ?? "" })}
+                        date={wedding.wedding_date}
+                        details={settings}
+                        className="mb-10"
+                    />
                 )}
 
                 {settings?.enable_find_seat && (

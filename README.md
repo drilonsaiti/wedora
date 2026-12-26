@@ -26,7 +26,7 @@ Copy `.env.example` to `.env.local` and supply local connection values. Create a
 | `TRUSTED_CLIENT_IP_HEADER` | Self-hosted ingress header containing one normalized client IP. Configure it only when the ingress strips external values and supplies its own. Vercel uses its platform-provided forwarded header. Without it, guest lookups fall back to per-browser and per-wedding limits and logins to a per-account limit. IPv6 clients are counted per /64 network. |
 | `MAX_FILE_SIZE_MB` | Optional upload limit up to 4 MiB. |
 | `ZIP_PART_SIZE_MB` | Optional size of each file in a large album export, 5 to 300 (default 45). Supabase Free accepts at most 50 MB per file; on a paid plan raise the Storage "Global file size limit" first. |
-| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Optional notifications and verified sender. RSVP emails and photo digests use each wedding's email language. |
+| `RESEND_API_KEY`, `RESEND_FROM_EMAIL` | Optional notifications and verified sender. RSVP emails, photo digests and reminders use each wedding's email language. Without a key nothing is sent or marked as sent. |
 
 Keep production values in hosting configuration. CI builds use loopback placeholders. The locale proxy sets CSP and request nonces. Credentialed API responses use no-store. Gallery images may be kept by the viewer's own browser for five minutes (`private`), never by a shared cache. Configure HTTPS at the production ingress.
 
@@ -56,14 +56,14 @@ Create or revoke an integration credential in the Admin wedding settings. The ra
 | Request | Inputs and behavior |
 | --- | --- |
 | `GET /api/public/rsvp` | Supply `weddingSlug` with `guestId` or both `firstName` and `lastName`. Matching ignores case and combining accents. Ambiguous names return 409 and require an ID. |
-| `POST /api/public/rsvp` | Supply the same identity in JSON, plus `status`, optional `partySize`, `note` and `expectedVersion`. Status is `pending`, `confirmed` or `declined`. Confirmed RSVPs default to one person. Other responses clear the party size. Resetting to pending clears the response timestamp and note. |
+| `POST /api/public/rsvp` | Supply the same identity in JSON, plus `status`, optional `partySize`, `note` and `expectedVersion`. Status is `pending`, `confirmed` or `declined`. Confirmed RSVPs default to one person. Other responses clear the party size. Resetting to pending clears the response timestamp and note. After the wedding's reply deadline, changes return 409 with code `RSVP_CLOSED`. |
 | `GET /api/public/rsvp/list` | Supply `weddingSlug`, optional `status`, and `limit` from 1 to 500. Results are ordered by guest ID. Follow `nextCursor` using `after`. A bounded `offset` is supported for existing clients. |
 
 Responses include a guest version. Send it in `expectedVersion` to detect concurrent edits. Repeating an unchanged submission is idempotent. Application budgets are separate for lookups (60/min), list calls (30/min) and writes (20/min), per key. Attempts with structurally valid credentials also consume a pre-auth source budget. A 429 includes `Retry-After`.
 
 ## Photo retention and data requests
 
-The retention policy calculates the expiry date from the wedding date plus its configured retention period and uses the UTC calendar. Expired weddings stop accepting uploads. Object removal is queued with the database deletion and retried separately to protect against partial failures. The worker also recovers interrupted uploads.
+The retention policy calculates the expiry date from the wedding date plus its configured retention period and uses the UTC calendar. Changing the plan or the date never ends the storage at once: two weeks remain (`lib/plan-check.ts`). Expired weddings stop accepting uploads. Object removal is queued with the database deletion and retried separately to protect against partial failures. The worker also recovers interrupted uploads.
 
 For an authorized data request, an operator can export wedding details, seating, RSVPs and photo metadata from **Wedding settings → Wedding data**. Use the authorized photo view to retrieve the requested media, including private or unapproved photos as appropriate to the verified request. Share exports through a secure channel. The deletion action closes access immediately, removes the tenant's database data and schedules object and dedicated couple-account cleanup. Verify queue completion and handle any existing provider backups, CDN copies or historical orphan objects according to the project's documented retention and data-processing arrangements.
 
@@ -71,7 +71,7 @@ Before reopening any wedding affected by the original public-roster or gallery e
 
 ## Deployment and checks
 
-`vercel.json` schedules photo retention at 03:00 UTC and the export/cleanup worker every minute. The worker also sends the couple's emails: RSVPs collected for up to 10 minutes into one email per wedding, and new photos as one digest per wedding at most every 15 minutes. Use a Vercel plan that supports minute-level cron, or use an authenticated external scheduler and adjust the deployment configuration. Confirm the project's Storage object-size limit and function runtime budgets with representative wedding assets in staging.
+`vercel.json` schedules photo retention at 03:00 UTC and the export/cleanup worker every minute. The worker also sends the couple's emails: RSVPs collected for up to 10 minutes into one email per wedding, and new photos as one digest per wedding at most every 15 minutes. Between 07:00 and 17:00 UTC it also sends reminders: open replies in the last 7 days before the reply deadline, the final count after it, the week before the wedding, and warnings 14 and 3 days before an album is deleted. `wedding_reminders` records what was sent; the operator can switch all but the album warnings off per wedding. Use a Vercel plan that supports minute-level cron, or use an authenticated external scheduler and adjust the deployment configuration. Confirm the project's Storage object-size limit and function runtime budgets with representative wedding assets in staging.
 
 ```sh
 npx tsc --noEmit

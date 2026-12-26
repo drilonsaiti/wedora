@@ -202,7 +202,7 @@ export async function revokeRsvpApiKeyAction(
     }
 }
 
-type RsvpResult = { success: boolean; error?: string; version?: number; respondedAt?: string | null };
+type RsvpResult = { success: boolean; error?: string; closed?: boolean; version?: number; respondedAt?: string | null };
 
 export async function updateGuestRsvpAction(weddingId: string, input: RsvpManualUpdateInput): Promise<RsvpResult> {
     const parsed = rsvpManualUpdateSchema.safeParse(input);
@@ -246,6 +246,9 @@ export async function submitGuestRsvpByTokenAction(input: RsvpTokenUpdateInput):
         });
         return { success: true, version: result.rsvp_version, respondedAt: result.rsvp_responded_at };
     } catch (error) {
-        return { success: false, error: error instanceof RsvpApiError ? error.message : "Unable to update RSVP" };
+        if (error instanceof RsvpApiError) {
+            return { success: false, error: error.message, closed: error.code === "RSVP_CLOSED" };
+        }
+        return { success: false, error: "Unable to update RSVP" };
     }
 }

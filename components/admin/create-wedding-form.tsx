@@ -31,6 +31,7 @@ import { useRouter } from "@/lib/navigation";
 import { createWeddingSchema, type CreateWeddingInput } from "@/schemas";
 import { generateWeddingTheme } from "@/lib/theme";
 import { ADDON_IDS, PLAN_IDS, type AddonId, type PlanId } from "@/lib/plans";
+import { slugify } from "@/lib/slug";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -738,15 +739,4 @@ function PlusIcon() {
             <path d="M12 5v14M5 12h14" strokeLinecap="round" />
         </svg>
     );
-}
-
-function slugify(value: string) {
-    return value
-        .toLowerCase()
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[^a-z0-9\s-]/g, "")
-        .trim()
-        .replace(/\s+/g, "-")
-        .replace(/-+/g, "-");
 }

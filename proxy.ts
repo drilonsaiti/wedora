@@ -4,6 +4,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import createI18nMiddleware from "next-intl/middleware";
 
 import type { Database } from "@/types/database";
+import { isCouplePage } from "@/lib/couple-pages";
 import { defaultLocale, locales } from "@/lib/i18n";
 import { createUploadSession, readUploadSession, uploadCookie, uploadSessionSeconds } from "@/lib/upload-session";
 import { buildContentSecurityPolicy } from "@/lib/csp";
@@ -49,7 +50,9 @@ export async function proxy(request: NextRequest) {
         if (protectedPath.test(path) && (!data || (path.startsWith("/couple/") && role !== "couple"))) {
             const destination = request.nextUrl.clone();
             destination.pathname = `/${locale}/${path.startsWith("/couple/") ? "couple" : "admin"}/login`;
-            destination.search = "";
+            // Links in emails lead to a page; open it after the login.
+            const page = path.match(/^\/couple\/weddings\/[^/]+\/([^/]+)$/)?.[1];
+            destination.search = isCouplePage(page) ? `?next=${page}` : "";
             response = NextResponse.redirect(destination);
         }
     }

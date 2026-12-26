@@ -12,7 +12,10 @@ export async function getWeddingBySlug(slug: string) {
                 .from("weddings")
                 .select(`
                     id, bride_name, groom_name, wedding_date,
-                    wedding_settings(theme_hue, enable_find_seat, enable_photo_upload, max_photos_per_guest)
+                    wedding_settings(
+                        theme_hue, enable_find_seat, enable_photo_upload, max_photos_per_guest,
+                        venue_name, venue_address, event_time, program, rsvp_deadline
+                    )
                 `)
                 .eq("slug", weddingSlug)
                 .maybeSingle();

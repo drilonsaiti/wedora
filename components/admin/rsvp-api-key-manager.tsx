@@ -1,9 +1,10 @@
 "use client";
 
 import {useEffect, useState} from "react";
+import {formatDay} from "@/lib/dates";
 import {Copy, KeyRound, Loader2, Trash2} from "lucide-react";
 import {toast} from "sonner";
-import {useFormatter, useTranslations} from "next-intl";
+import {useLocale, useTranslations} from "next-intl";
 
 import {Button} from "@/components/ui/button";
 import {ConfirmationModal} from "@/components/ui/confirmation-modal";
@@ -29,7 +30,7 @@ export function RsvpApiKeyManager({
                                   }: RsvpApiKeyManagerProps) {
     const t = useTranslations("rsvpApiKeyManager");
     const common = useTranslations("common");
-    const format = useFormatter();
+    const locale = useLocale();
     const [keys, setKeys] = useState<RsvpApiKeyRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
@@ -251,7 +252,7 @@ export function RsvpApiKeyManager({
                                 {key.keyPrefix}••••••••••••{" "}
                                 {"· "}
                                 {key.lastUsedAt
-                                    ? t("lastUsed", {date: format.dateTime(new Date(key.lastUsedAt), {dateStyle: "medium"})})
+                                    ? t("lastUsed", {date: formatDay(locale, key.lastUsedAt, {month: "short"})})
                                     : t("neverUsed")}
                             </p>
                         </div>

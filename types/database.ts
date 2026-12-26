@@ -147,6 +147,15 @@ export type Database = {
                 Update: Partial<PhotoZipExportRow>;
                 Relationships: [];
             };
+            wedding_reminders: {
+                Row: {
+                    wedding_id: string; kind: WeddingReminderKind; due_on: string;
+                    attempts: number; retry_at: string; sent_at: string | null;
+                };
+                Insert: never;
+                Update: { retry_at?: string; sent_at?: string | null };
+                Relationships: [];
+            };
             photo_zip_parts: {
                 Row: {
                     export_id: string; part_number: number; object_path: string;
@@ -559,6 +568,13 @@ export type Database = {
                     max_photos_per_guest: number | null;
                     photo_retention_days: number | null;
                     notification_locale: string;
+                    venue_name: string | null;
+                    venue_address: string | null;
+                    event_time: string | null;
+                    program: string | null;
+                    rsvp_deadline: string | null;
+                    enable_reminders: boolean;
+                    plan_confirmed_at: string | null;
                 };
                 Insert: {
                     enable_couple_login?: boolean;
@@ -571,6 +587,13 @@ export type Database = {
                     max_photos_per_guest?: number | null;
                     photo_retention_days?: number | null;
                     notification_locale?: string;
+                    venue_name?: string | null;
+                    venue_address?: string | null;
+                    event_time?: string | null;
+                    program?: string | null;
+                    rsvp_deadline?: string | null;
+                    enable_reminders?: boolean;
+                    plan_confirmed_at?: string | null;
                 };
                 Update: {
                     enable_couple_login?: boolean;
@@ -583,6 +606,13 @@ export type Database = {
                     max_photos_per_guest?: number | null;
                     photo_retention_days?: number | null;
                     notification_locale?: string;
+                    venue_name?: string | null;
+                    venue_address?: string | null;
+                    event_time?: string | null;
+                    program?: string | null;
+                    rsvp_deadline?: string | null;
+                    enable_reminders?: boolean;
+                    plan_confirmed_at?: string | null;
                 };
                 Relationships: [
                     {
@@ -674,6 +704,24 @@ export type Database = {
                     p_lease_id: string; p_object_path: string; p_photo_count: number; p_byte_size: number; p_last_photo_id: string;
                 };
                 Returns: boolean;
+            };
+            wedding_plan_usage: {
+                Args: Record<string, never>;
+                Returns: {
+                    wedding_id: string; photos: boolean; guests: number; seating: boolean;
+                    gallery: boolean; personal_links: boolean; api: boolean;
+                }[];
+            };
+            claim_wedding_reminders: {
+                Args: { p_today: string; p_limit: number };
+                Returns: { wedding_id: string; kind: WeddingReminderKind; due_on: string; attempts: number }[];
+            };
+            wedding_rsvp_totals: {
+                Args: { p_wedding_id: string };
+                Returns: {
+                    invited: number; confirmed: number; declined: number; pending: number;
+                    people: number; unseated: number; notes: number;
+                }[];
             };
             claim_rsvp_notifications: {
                 Args: { p_weddings: number; p_claim_seconds: number };
@@ -911,6 +959,9 @@ export type RsvpApiKeyInsert =
 export type RsvpApiKeyUpdate =
     Database["public"]["Tables"]["wedding_rsvp_api_keys"]["Update"];
 export type RsvpStatus = Guest["rsvp_status"];
+
+export type WeddingReminderKind =
+    | "rsvp_reminder" | "rsvp_closed" | "wedding_week" | "album_two_weeks" | "album_last_days";
 
 export type PhotoZipExportRow = {
     id: string;

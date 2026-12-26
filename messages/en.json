@@ -177,7 +177,6 @@
       "message": "Message",
       "close": "Close",
       "photoCount": "{count} photos",
-      "seating": "Seating",
       "download": "Download",
       "deletePermanently": "Delete permanently",
       "copyLink": "Copy link",
@@ -449,7 +448,9 @@
       "noNameColumns": "Could not find first name / last name columns in that CSV",
       "importSuccess": "Imported {imported} guests, skipped {skipped}",
       "importNothingImported": "No guests were imported from that file",
-      "importFailed": "Failed to import guests from that file"
+      "importFailed": "Failed to import guests from that file",
+      "noteColumn": "Note",
+      "linkColumn": "Personal link"
     },
     "copyPersonalLink": "Copy personal link",
     "personalLinkCopied": "Personal link copied to clipboard",
@@ -538,6 +539,23 @@
         "created": "Wedding created",
         "updated": "Wedding updated",
         "deleted": "Wedding deleted"
+      },
+      "event": {
+        "title": "Event details",
+        "description": "Guests see this on the wedding page and on their personal link. Empty fields are not shown.",
+        "venueName": "Venue",
+        "venueNamePlaceholder": "e.g. Hotel Panorama",
+        "time": "Start time",
+        "venueAddress": "Address",
+        "venueAddressPlaceholder": "Street, number, city",
+        "program": "Programme",
+        "programPlaceholder": "16:00 Ceremony\n18:00 Dinner",
+        "programHint": "One item per line, with the time first.",
+        "rsvpDeadline": "Replies until",
+        "rsvpDeadlineHint": "After this day guests can no longer change their reply. You still can.",
+        "reminders": "Reminder emails to the couple",
+        "remindersDescription": "Open replies, final guest count and the week before the wedding. The warning before photos are deleted is always sent.",
+        "coupleCanEdit": "The couple can also change it on their own page."
       }
     },
     "plan": {
@@ -546,7 +564,8 @@
       "basic": "Basic",
       "premium": "Premium",
       "unlimited": "Unlimited",
-      "custom": "Custom Design"
+      "custom": "Custom Design",
+      "photosUntil": "Photos are kept until {date}."
     },
     "addons": {
       "sectionTitle": "Add-ons",
@@ -560,6 +579,24 @@
       "rsvpApiAccess": "RSVP API access",
       "qrCode": "QR code",
       "personalGuestLinks": "Personal guest links"
+    },
+    "planCheck": {
+      "title": "{count, plural, one {# wedding uses} other {# weddings use}} more than the plan includes",
+      "description": "An earlier error in Quick edit could set a wedding back to Basic. Choose the plan you sold. Colour, email language and photo approval may have been reset too: click the names to check them.",
+      "reason": "On {plan}, but uses {uses}.",
+      "uses": {
+        "photos": "photos",
+        "gallery": "a shared gallery",
+        "seating": "tables",
+        "personalLinks": "personal guest links",
+        "api": "the RSVP API",
+        "guests": "{count} guests"
+      },
+      "choose": "Plan for {name}",
+      "save": "Save plan",
+      "saved": "{name} is now on {plan}",
+      "failed": "The plan could not be saved. Please try again.",
+      "showAll": "Show all {count}"
     }
   },
   "status": {
@@ -592,7 +629,10 @@
     "maxPhotosTotal": "Maximum total photos cannot exceed 10,000",
     "maxPhotosPerGuest": "Maximum photos per guest cannot exceed 100",
     "maxRetentionDays": "Photo retention cannot exceed 3650 days",
-    "seatsMismatch": "The number of seats on each side must equal the total number of seats"
+    "seatsMismatch": "The number of seats on each side must equal the total number of seats",
+    "invalidTime": "Enter a time such as 16:00",
+    "invalidDate": "Enter a valid date",
+    "deadlineAfterWedding": "This date must not be after the wedding"
   },
   "wedding": {
     "welcome": "You are invited to celebrate with us",
@@ -725,6 +765,14 @@
       "searchFailed": "Check your connection. We’ll try again automatically in a few seconds…",
       "keepTyping": "Keep typing to find your seat…",
       "madeWithWedora": "Made with Wedora"
+    },
+    "event": {
+      "title": "Place and time",
+      "startsAt": "Starts at {time}",
+      "directions": "Directions",
+      "addToCalendar": "Add to calendar",
+      "googleCalendar": "Add to Google Calendar instead",
+      "program": "Programme"
     }
   },
   "pricing": {
@@ -998,11 +1046,69 @@
     "seating": {
       "title": "Table Seating",
       "seatedCount": "{seated}/{total} guests seated",
-      "photos": "Photos",
-      "logout": "Log out",
       "guests": "Guests ({count})",
       "table": "Table {number}",
       "noTable": "No table"
+    },
+    "nav": {
+      "photos": "Photos",
+      "guests": "Guests",
+      "seating": "Seating",
+      "logout": "Log out",
+      "details": "Details",
+      "label": "Your wedding"
+    },
+    "guests": {
+      "title": "Guests and replies",
+      "people": "{count, plural, =0 {Nobody has accepted yet} one {# person is coming} other {# people are coming}}",
+      "summary": "{answered} of {total} invitations have been answered.",
+      "closesOn": "Guests can reply until {date}.",
+      "closedOn": "Replies closed after {date}.",
+      "search": "Search by name",
+      "download": "Download list",
+      "columns": {
+        "firstName": "First name",
+        "lastName": "Last name",
+        "reply": "Reply",
+        "people": "People",
+        "table": "Table",
+        "note": "Note"
+      },
+      "status": {
+        "all": "All",
+        "confirmed": "Coming",
+        "pending": "No reply",
+        "declined": "Not coming"
+      },
+      "noMatch": "No guest matches.",
+      "empty": "Your guest list is empty. It is filled in by the team that set up your wedding page.",
+      "partyOf": "{count} people",
+      "table": "Table {number}",
+      "invite": {
+        "open": "Send link",
+        "openFor": "Send reply link to {name}",
+        "title": "Message to {name}",
+        "description": "The link is only for this guest. Whoever has it can answer for them.",
+        "textLabel": "Message",
+        "message": "Hi {name}, are you coming to our wedding? Please let us know here:",
+        "messageWithDeadline": "Hi {name}, are you coming to our wedding? Please let us know by {date}:",
+        "share": "Viber, SMS and more",
+        "copy": "Copy",
+        "copied": "Message copied",
+        "copyFailed": "Copying did not work. Select the text and copy it yourself.",
+        "loading": "Loading the link",
+        "failed": "The link could not be loaded. Close this window and try again."
+      }
+    },
+    "details": {
+      "title": "Place and time",
+      "description": "Your guests see this on your wedding page and on their personal link, right after you save. Empty fields are not shown.",
+      "deadlineHint": "After this day your guests can no longer reply or change their reply. Leave it empty for no limit.",
+      "save": "Save",
+      "saved": "Saved. Your guests see it now.",
+      "failed": "It could not be saved. Please check the fields and try again.",
+      "preview": "See your wedding page",
+      "fixed": "Names and date are changed by the team that set up your wedding page."
     }
   },
   "notFound": {
@@ -1149,6 +1255,9 @@
     "submitting": "Saving…",
     "submitSuccess": "Your RSVP has been saved",
     "submitError": "Failed to save your RSVP. Please try again.",
-    "lastResponded": "Last updated {date}"
+    "lastResponded": "Last updated {date}",
+    "replyBy": "Please reply by {date}.",
+    "closed": "Replies are closed. If something has changed, please call the couple.",
+    "closedOn": "Replies closed after {date}. If something has changed, please call the couple."
   }
 }

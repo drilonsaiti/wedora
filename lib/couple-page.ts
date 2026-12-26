@@ -15,9 +15,16 @@ export async function requireCouplePage(weddingId: string) {
     const [session, { data: wedding }] = await Promise.all([
         getSession(),
         service.from("weddings")
-            .select("plan, addons, groom_email, bride_email, wedding_settings(enable_couple_login)")
+            .select(`slug, plan, addons, groom_name, bride_name, wedding_date, groom_email, bride_email,
+                wedding_settings(
+                    enable_couple_login, enable_find_seat, rsvp_deadline, venue_name, venue_address, event_time, program
+                )`)
             .eq("id", weddingId).maybeSingle(),
     ]);
-    if (!session || !wedding || !isCoupleOf(session.user, weddingId, wedding)) redirect("/couple/login");
-    return { user: session.user, service, plan: wedding.plan, addons: wedding.addons };
+    if (!session || !wedding?.wedding_settings || !isCoupleOf(session.user, weddingId, wedding)) redirect("/couple/login");
+    return {
+        user: session.user, service, slug: wedding.slug, plan: wedding.plan, addons: wedding.addons,
+        name: [wedding.groom_name, wedding.bride_name].filter(Boolean).join(" & "), date: wedding.wedding_date,
+        settings: wedding.wedding_settings,
+    };
 }

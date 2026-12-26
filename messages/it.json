@@ -177,7 +177,6 @@
       "message": "Messaggio",
       "close": "Chiudi",
       "photoCount": "{count} foto",
-      "seating": "Posti a sedere",
       "download": "Scarica",
       "deletePermanently": "Elimina definitivamente",
       "copyLink": "Copia link",
@@ -449,7 +448,9 @@
       "noNameColumns": "Impossibile trovare le colonne nome / cognome in questo CSV",
       "importSuccess": "{imported} invitati importati, {skipped} ignorati",
       "importNothingImported": "Nessun invitato è stato importato da questo file",
-      "importFailed": "Impossibile importare gli invitati da questo file"
+      "importFailed": "Impossibile importare gli invitati da questo file",
+      "noteColumn": "Nota",
+      "linkColumn": "Link personale"
     },
     "copyPersonalLink": "Copia link personale",
     "personalLinkCopied": "Link personale copiato negli appunti",
@@ -538,6 +539,23 @@
         "created": "Matrimonio creato",
         "updated": "Matrimonio aggiornato",
         "deleted": "Matrimonio eliminato"
+      },
+      "event": {
+        "title": "Dettagli dell’evento",
+        "description": "Gli ospiti vedono questi dati sulla pagina del matrimonio e sul loro link personale. I campi vuoti non vengono mostrati.",
+        "venueName": "Location",
+        "venueNamePlaceholder": "es. Hotel Panorama",
+        "time": "Ora di inizio",
+        "venueAddress": "Indirizzo",
+        "venueAddressPlaceholder": "Via, numero, città",
+        "program": "Programma",
+        "programPlaceholder": "16:00 Cerimonia\n18:00 Cena",
+        "programHint": "Una voce per riga, con l’ora all’inizio.",
+        "rsvpDeadline": "Risposte entro",
+        "rsvpDeadlineHint": "Dopo questo giorno gli ospiti non possono più cambiare la risposta. Tu puoi ancora farlo.",
+        "reminders": "Email di promemoria alla coppia",
+        "remindersDescription": "Risposte mancanti, numero finale di ospiti e settimana prima del matrimonio. L’avviso prima dell’eliminazione delle foto viene sempre inviato.",
+        "coupleCanEdit": "Anche la coppia può modificarli sulla propria pagina."
       }
     },
     "plan": {
@@ -546,7 +564,8 @@
       "basic": "Base",
       "premium": "Premium",
       "unlimited": "Illimitato",
-      "custom": "Design personalizzato"
+      "custom": "Design personalizzato",
+      "photosUntil": "Le foto vengono conservate fino al {date}."
     },
     "addons": {
       "sectionTitle": "Componenti aggiuntivi",
@@ -560,6 +579,24 @@
       "rsvpApiAccess": "Accesso API RSVP",
       "qrCode": "Codice QR",
       "personalGuestLinks": "Link personali per gli invitati"
+    },
+    "planCheck": {
+      "title": "{count, plural, one {# matrimonio usa} other {# matrimoni usano}} più di quanto il piano include",
+      "description": "Un vecchio errore nella modifica rapida poteva riportare un matrimonio al piano Base. Scegli il piano venduto. Anche colore, lingua delle email e approvazione delle foto potrebbero essere stati reimpostati: clicca sui nomi per controllare.",
+      "reason": "Piano {plan}, ma usa {uses}.",
+      "uses": {
+        "photos": "foto",
+        "gallery": "una galleria condivisa",
+        "seating": "tavoli",
+        "personalLinks": "link personali per gli ospiti",
+        "api": "l’API RSVP",
+        "guests": "{count} ospiti"
+      },
+      "choose": "Piano per {name}",
+      "save": "Salva piano",
+      "saved": "{name} ora ha il piano {plan}",
+      "failed": "Impossibile salvare il piano. Riprova.",
+      "showAll": "Mostra tutti e {count}"
     }
   },
   "status": {
@@ -592,7 +629,10 @@
     "maxPhotosTotal": "Il numero massimo totale di foto non può superare 10.000",
     "maxPhotosPerGuest": "Il numero massimo di foto per invitato non può superare 100",
     "maxRetentionDays": "Il periodo di conservazione delle foto non può superare 3650 giorni",
-    "seatsMismatch": "Il numero di posti sui lati deve corrispondere al numero totale di posti"
+    "seatsMismatch": "Il numero di posti sui lati deve corrispondere al numero totale di posti",
+    "invalidTime": "Inserisci un’ora, ad esempio 16:00",
+    "invalidDate": "Inserisci una data valida",
+    "deadlineAfterWedding": "Questa data non può essere dopo il matrimonio"
   },
   "wedding": {
     "welcome": "Sei invitato a festeggiare con noi",
@@ -725,6 +765,14 @@
       "searchFailed": "Controlla la connessione. Riproviamo automaticamente tra qualche secondo…",
       "keepTyping": "Continua a digitare per trovare il tuo posto…",
       "madeWithWedora": "Realizzato con Wedora"
+    },
+    "event": {
+      "title": "Luogo e ora",
+      "startsAt": "Inizio alle {time}",
+      "directions": "Indicazioni",
+      "addToCalendar": "Aggiungi al calendario",
+      "googleCalendar": "Aggiungi invece a Google Calendar",
+      "program": "Programma"
     }
   },
   "pricing": {
@@ -967,11 +1015,69 @@
     "seating": {
       "title": "Disposizione dei tavoli",
       "seatedCount": "{seated}/{total} invitati assegnati",
-      "photos": "Foto",
-      "logout": "Disconnetti",
       "guests": "Invitati ({count})",
       "table": "Tavolo {number}",
       "noTable": "Nessun tavolo"
+    },
+    "nav": {
+      "photos": "Foto",
+      "guests": "Ospiti",
+      "seating": "Tavoli",
+      "logout": "Esci",
+      "details": "Dettagli",
+      "label": "Il vostro matrimonio"
+    },
+    "guests": {
+      "title": "Ospiti e risposte",
+      "people": "{count, plural, =0 {Nessuna conferma per ora} one {Viene # persona} other {Vengono # persone}}",
+      "summary": "{answered} inviti su {total} hanno ricevuto risposta.",
+      "closesOn": "Gli ospiti possono rispondere fino al {date}.",
+      "closedOn": "Le risposte erano possibili fino al {date}.",
+      "search": "Cerca per nome",
+      "download": "Scarica la lista",
+      "columns": {
+        "firstName": "Nome",
+        "lastName": "Cognome",
+        "reply": "Risposta",
+        "people": "Persone",
+        "table": "Tavolo",
+        "note": "Nota"
+      },
+      "status": {
+        "all": "Tutti",
+        "confirmed": "Viene",
+        "pending": "Nessuna risposta",
+        "declined": "Non viene"
+      },
+      "noMatch": "Nessun ospite trovato.",
+      "empty": "La lista degli ospiti è vuota. Viene compilata dal team che ha creato la vostra pagina.",
+      "partyOf": "{count} persone",
+      "table": "Tavolo {number}",
+      "invite": {
+        "open": "Invia link",
+        "openFor": "Invia il link di risposta a {name}",
+        "title": "Messaggio a {name}",
+        "description": "Il link è solo per questo ospite. Chi ce l’ha può rispondere al posto suo.",
+        "textLabel": "Messaggio",
+        "message": "Ciao {name}, vieni al nostro matrimonio? Faccelo sapere qui:",
+        "messageWithDeadline": "Ciao {name}, vieni al nostro matrimonio? Faccelo sapere entro il {date}:",
+        "share": "Viber, SMS e altro",
+        "copy": "Copia",
+        "copied": "Messaggio copiato",
+        "copyFailed": "La copia non è riuscita. Seleziona il testo e copialo a mano.",
+        "loading": "Caricamento del link",
+        "failed": "Impossibile caricare il link. Chiudi la finestra e riprova."
+      }
+    },
+    "details": {
+      "title": "Luogo e ora",
+      "description": "I vostri ospiti vedono questi dati sulla pagina del matrimonio e sul loro link personale appena salvate. I campi vuoti non vengono mostrati.",
+      "deadlineHint": "Dopo questo giorno i vostri ospiti non possono più rispondere o cambiare la risposta. Lasciate vuoto per nessun limite.",
+      "save": "Salva",
+      "saved": "Salvato. I vostri ospiti lo vedono ora.",
+      "failed": "Impossibile salvare. Controllate i campi e riprovate.",
+      "preview": "Guarda la pagina del matrimonio",
+      "fixed": "Nomi e data vengono modificati dal team che ha creato la vostra pagina."
     }
   },
   "notFound": {
@@ -1118,6 +1224,9 @@
     "submitting": "Salvataggio…",
     "submitSuccess": "Il tuo RSVP è stato salvato",
     "submitError": "Impossibile salvare il tuo RSVP. Riprova.",
-    "lastResponded": "Ultimo aggiornamento {date}"
+    "lastResponded": "Ultimo aggiornamento {date}",
+    "replyBy": "Rispondi entro il {date}.",
+    "closed": "Le risposte sono chiuse. Se è cambiato qualcosa, contatta direttamente la coppia.",
+    "closedOn": "Le risposte erano possibili fino al {date}. Se è cambiato qualcosa, contatta direttamente la coppia."
   }
 }

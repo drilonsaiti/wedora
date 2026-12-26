@@ -38,6 +38,7 @@ import {
 } from "@/actions/seating";
 import { updateGuestRsvpAction } from "@/actions/rsvp";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { downloadCsv } from "@/lib/csv";
 import { getWeddingEntitlements } from "@/lib/plans";
 import type { RsvpTrendPoint } from "@/lib/rsvp-trend";
 import { GuestForm } from "@/components/admin/guest-form";
@@ -96,66 +97,6 @@ const SeatingDesigner = dynamic(
 );
 
 /*
- * CSV EXPORT
- *
- * Hand-rolled, RFC 4149-style escaping: a field is wrapped in
- * quotes when it contains a comma, quote or newline, and any
- * embedded quote is doubled. No dependency needed for building
- * a CSV this simple -- parsing untrusted uploads is a different
- * matter (see the papaparse import used for CSV import below).
- */
-function escapeCsvField(value: string): string {
-    if (/^(?:[\t\r\n]|\s*[=+@-])/.test(value)) value = "'" + value;
-    if (/[",\n\r]/.test(value)) {
-        return `"${value.replace(/"/g, '""')}"`;
-    }
-
-    return value;
-}
-
-function buildGuestsCsv(
-    guests: GuestWithTable[],
-    headers: [string, string, string, string, string],
-): string {
-    const rows = [
-        headers,
-        ...guests.map((guest) => [
-            guest.first_name ?? "",
-            guest.last_name ?? "",
-            guest.rsvp_status ?? "",
-            guest.rsvp_party_size != null ? String(guest.rsvp_party_size) : "",
-            guest.tables ? String(guest.tables.number) : "",
-        ]),
-    ];
-
-    return rows
-        .map((row) => row.map((field) => escapeCsvField(field)).join(","))
-        .join("\r\n");
-}
-
-function downloadTextFile(filename: string, content: string, mimeType: string) {
-    /*
-     * Leading BOM helps Excel correctly detect UTF-8 when the
-     * file is reopened there instead of guessing Latin-1.
-     */
-    const blob = new Blob(["﻿", content], {
-        type: mimeType,
-    });
-
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = filename;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    URL.revokeObjectURL(url);
-}
-
-/*
  * CSV IMPORT
  *
  * Matches header columns case-insensitively and tolerates any
@@ -170,6 +111,14 @@ const FIRST_NAME_HEADER_ALIASES = [
     "first",
     "given_name",
     "givenname",
+    // The names this app itself writes when exporting in another language.
+    "vorname",
+    "prénom",
+    "prenom",
+    "nome",
+    "ad",
+    "emri",
+    "име",
 ];
 
 const LAST_NAME_HEADER_ALIASES = [
@@ -179,6 +128,12 @@ const LAST_NAME_HEADER_ALIASES = [
     "surname",
     "family_name",
     "familyname",
+    "nachname",
+    "nom",
+    "cognome",
+    "soyad",
+    "mbiemri",
+    "презиме",
 ];
 
 function normalizeHeader(header: string): string {
@@ -662,17 +617,21 @@ export function SeatingManagement({
             return;
         }
 
-        const csv = buildGuestsCsv(initialGuests, [
-            t("firstName"),
-            t("lastName"),
-            t("csvImport.rsvpStatusColumn"),
-            t("csvImport.partySizeColumn"),
-            t("csvImport.tableColumn"),
+        const slug = wedding.slug;
+        const withLinks = entitlements.personalGuestLinks && slug !== null;
+        downloadCsv(`${slug ?? "guests"}-guest-list.csv`, [
+            [
+                t("firstName"), t("lastName"), t("csvImport.rsvpStatusColumn"), t("csvImport.partySizeColumn"),
+                t("csvImport.tableColumn"), t("csvImport.noteColumn"),
+                ...(withLinks ? [t("csvImport.linkColumn")] : []),
+            ],
+            ...initialGuests.map((guest) => [
+                guest.first_name ?? "", guest.last_name ?? "", guest.rsvp_status ?? "",
+                guest.rsvp_party_size != null ? String(guest.rsvp_party_size) : "",
+                guest.tables ? String(guest.tables.number) : "", guest.rsvp_note ?? "",
+                ...(withLinks ? [buildGuestPersonalLink(locale, slug, guest.guest_token)] : []),
+            ]),
         ]);
-
-        const filename = `${wedding.slug ?? "guests"}-guest-list.csv`;
-
-        downloadTextFile(filename, csv, "text/csv;charset=utf-8;");
 
         toast.success(t("csvImport.exportSuccess"));
     };

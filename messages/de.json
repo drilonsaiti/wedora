@@ -167,7 +167,6 @@
       "showMessages": "Gastnachrichten in der Galerie anzeigen",
       "manageShareLinks": "Freigabelinks verwalten",
       "photoCount": "{count} Fotos",
-      "seating": "Sitzordnung",
       "preparingZip": "Wird vorbereitet…",
       "noPhotosMatchingFilter": "Versuche einen anderen Filter oder warte, bis Gäste Fotos hochladen.",
       "linkExpiresAfter": "Link läuft ab nach",
@@ -334,6 +333,23 @@
         "created": "Hochzeit erstellt",
         "updated": "Hochzeit aktualisiert",
         "deleted": "Hochzeit gelöscht"
+      },
+      "event": {
+        "title": "Angaben zur Feier",
+        "description": "Gäste sehen dies auf der Hochzeitsseite und in ihrem persönlichen Link. Leere Felder werden nicht angezeigt.",
+        "venueName": "Ort der Feier",
+        "venueNamePlaceholder": "z. B. Hotel Panorama",
+        "time": "Beginn",
+        "venueAddress": "Adresse",
+        "venueAddressPlaceholder": "Straße, Nummer, Ort",
+        "program": "Programm",
+        "programPlaceholder": "16:00 Trauung\n18:00 Abendessen",
+        "programHint": "Ein Punkt pro Zeile, mit der Uhrzeit am Anfang.",
+        "rsvpDeadline": "Rückmeldung bis",
+        "rsvpDeadlineHint": "Danach können Gäste ihre Antwort nicht mehr ändern. Du kannst es weiterhin.",
+        "reminders": "Erinnerungen per E-Mail an das Paar",
+        "remindersDescription": "Offene Antworten, endgültige Gästezahl und die Woche vor der Hochzeit. Die Warnung vor dem Löschen der Fotos wird immer gesendet.",
+        "coupleCanEdit": "Das Paar kann es auf seiner eigenen Seite ebenfalls ändern."
       }
     },
     "backToDashboard": "Zurück zum Dashboard",
@@ -356,7 +372,8 @@
       "basic": "Basic",
       "premium": "Premium",
       "unlimited": "Unlimited",
-      "custom": "Custom Design"
+      "custom": "Custom Design",
+      "photosUntil": "Fotos werden bis {date} aufbewahrt."
     },
     "addons": {
       "sectionTitle": "Zusatzoptionen",
@@ -370,6 +387,24 @@
       "rsvpApiAccess": "RSVP-API-Zugriff",
       "qrCode": "QR-Code",
       "personalGuestLinks": "Persönliche Gästelinks"
+    },
+    "planCheck": {
+      "title": "{count, plural, one {# Hochzeit nutzt} other {# Hochzeiten nutzen}} mehr, als der Tarif enthält",
+      "description": "Ein früherer Fehler in der Schnellbearbeitung konnte eine Hochzeit auf Basic zurücksetzen. Wähle den verkauften Tarif. Auch Farbe, E-Mail-Sprache und Fotofreigabe können zurückgesetzt sein: Klicke auf die Namen, um sie zu prüfen.",
+      "reason": "Tarif {plan}, nutzt aber {uses}.",
+      "uses": {
+        "photos": "Fotos",
+        "gallery": "eine geteilte Galerie",
+        "seating": "Tische",
+        "personalLinks": "persönliche Gästelinks",
+        "api": "die RSVP-API",
+        "guests": "{count} Gäste"
+      },
+      "choose": "Tarif für {name}",
+      "save": "Tarif speichern",
+      "saved": "{name} hat jetzt den Tarif {plan}",
+      "failed": "Der Tarif konnte nicht gespeichert werden. Bitte versuche es erneut.",
+      "showAll": "Alle {count} anzeigen"
     }
   },
   "status": {
@@ -402,7 +437,10 @@
     "maxPhotosTotal": "Die maximale Gesamtzahl der Fotos darf 10.000 nicht überschreiten",
     "maxPhotosPerGuest": "Die maximale Anzahl an Fotos pro Gast darf 100 nicht überschreiten",
     "maxRetentionDays": "Die Aufbewahrungsdauer für Fotos darf 3650 Tage nicht überschreiten",
-    "seatsMismatch": "Die Anzahl der Sitzplätze auf allen Seiten muss der Gesamtzahl der Sitzplätze entsprechen"
+    "seatsMismatch": "Die Anzahl der Sitzplätze auf allen Seiten muss der Gesamtzahl der Sitzplätze entsprechen",
+    "invalidTime": "Gib eine Uhrzeit wie 16:00 ein",
+    "invalidDate": "Gib ein gültiges Datum ein",
+    "deadlineAfterWedding": "Dieses Datum darf nicht nach der Hochzeit liegen"
   },
   "wedding": {
     "welcome": "Du bist herzlich eingeladen, mit uns zu feiern",
@@ -535,7 +573,15 @@
     "yourSeat": "Dein Sitzplatz",
     "seat": "Sitzplatz",
     "venueMapDescription": "Folge der markierten Route vom Eingang zu deinem Tisch.",
-    "mapInteractionHint": "Ziehe oder scrolle den Plan, um den Raum zu erkunden."
+    "mapInteractionHint": "Ziehe oder scrolle den Plan, um den Raum zu erkunden.",
+    "event": {
+      "title": "Ort und Zeit",
+      "startsAt": "Beginn um {time}",
+      "directions": "Route",
+      "addToCalendar": "In den Kalender",
+      "googleCalendar": "Stattdessen in Google Kalender eintragen",
+      "program": "Programm"
+    }
   },
     "pricing": {
       "eyebrow": "Preise",
@@ -778,11 +824,69 @@
     "seating": {
       "title": "Tischsitzordnung",
       "seatedCount": "{seated}/{total} Gäste platziert",
-      "photos": "Fotos",
-      "logout": "Abmelden",
       "guests": "Gäste ({count})",
       "table": "Tisch {number}",
       "noTable": "Kein Tisch"
+    },
+    "nav": {
+      "photos": "Fotos",
+      "guests": "Gäste",
+      "seating": "Sitzplan",
+      "logout": "Abmelden",
+      "details": "Details",
+      "label": "Eure Hochzeit"
+    },
+    "guests": {
+      "title": "Gäste und Antworten",
+      "people": "{count, plural, =0 {Noch keine Zusagen} one {# Person kommt} other {# Personen kommen}}",
+      "summary": "{answered} von {total} Einladungen sind beantwortet.",
+      "closesOn": "Gäste können bis {date} antworten.",
+      "closedOn": "Rückmeldungen waren bis {date} möglich.",
+      "search": "Nach Name suchen",
+      "download": "Liste herunterladen",
+      "columns": {
+        "firstName": "Vorname",
+        "lastName": "Nachname",
+        "reply": "Antwort",
+        "people": "Personen",
+        "table": "Tisch",
+        "note": "Notiz"
+      },
+      "status": {
+        "all": "Alle",
+        "confirmed": "Kommt",
+        "pending": "Keine Antwort",
+        "declined": "Kommt nicht"
+      },
+      "noMatch": "Kein Gast gefunden.",
+      "empty": "Eure Gästeliste ist noch leer. Sie wird vom Team ausgefüllt, das eure Hochzeitsseite eingerichtet hat.",
+      "partyOf": "{count} Personen",
+      "table": "Tisch {number}",
+      "invite": {
+        "open": "Link senden",
+        "openFor": "Antwort-Link an {name} senden",
+        "title": "Nachricht an {name}",
+        "description": "Der Link ist nur für diesen Gast. Wer ihn hat, kann für ihn antworten.",
+        "textLabel": "Nachricht",
+        "message": "Hallo {name}, kommst du zu unserer Hochzeit? Bitte antworte uns hier:",
+        "messageWithDeadline": "Hallo {name}, kommst du zu unserer Hochzeit? Bitte antworte uns bis {date}:",
+        "share": "Viber, SMS und mehr",
+        "copy": "Kopieren",
+        "copied": "Nachricht kopiert",
+        "copyFailed": "Kopieren hat nicht geklappt. Markiere den Text und kopiere ihn selbst.",
+        "loading": "Link wird geladen",
+        "failed": "Der Link konnte nicht geladen werden. Schließe das Fenster und versuche es erneut."
+      }
+    },
+    "details": {
+      "title": "Ort und Zeit",
+      "description": "Eure Gäste sehen dies auf eurer Hochzeitsseite und in ihrem persönlichen Link, sobald ihr speichert. Leere Felder werden nicht angezeigt.",
+      "deadlineHint": "Danach können eure Gäste nicht mehr antworten oder ihre Antwort ändern. Leer lassen für keine Frist.",
+      "save": "Speichern",
+      "saved": "Gespeichert. Eure Gäste sehen es jetzt.",
+      "failed": "Speichern hat nicht geklappt. Prüft die Felder und versucht es erneut.",
+      "preview": "Hochzeitsseite ansehen",
+      "fixed": "Namen und Datum ändert das Team, das eure Hochzeitsseite eingerichtet hat."
     }
   },
   "seating": {
@@ -969,7 +1073,9 @@
       "noNameColumns": "Spalten für Vorname / Nachname konnten in dieser CSV nicht gefunden werden",
       "importSuccess": "{imported} Gäste importiert, {skipped} übersprungen",
       "importNothingImported": "Aus dieser Datei wurden keine Gäste importiert",
-      "importFailed": "Gäste konnten aus dieser Datei nicht importiert werden"
+      "importFailed": "Gäste konnten aus dieser Datei nicht importiert werden",
+      "noteColumn": "Notiz",
+      "linkColumn": "Persönlicher Link"
     },
     "copyPersonalLink": "Persönlichen Link kopieren",
     "personalLinkCopied": "Persönlicher Link in die Zwischenablage kopiert",
@@ -1119,6 +1225,9 @@
     "submitting": "Wird gespeichert…",
     "submitSuccess": "Ihre RSVP wurde gespeichert",
     "submitError": "Ihre RSVP konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
-    "lastResponded": "Zuletzt aktualisiert {date}"
+    "lastResponded": "Zuletzt aktualisiert {date}",
+    "replyBy": "Bitte antworten Sie bis {date}.",
+    "closed": "Rückmeldungen sind geschlossen. Falls sich etwas geändert hat, melden Sie sich bitte direkt beim Paar.",
+    "closedOn": "Rückmeldungen waren bis {date} möglich. Falls sich etwas geändert hat, melden Sie sich bitte direkt beim Paar."
   }
 }

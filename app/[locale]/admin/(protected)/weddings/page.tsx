@@ -1,146 +1,66 @@
-import type {WeddingRow, WeddingSettings,} from '@/components/admin/weddings-page-client'
-import {WeddingsPageClient} from '@/components/admin/weddings-page-client'
-import {requireOperatorPage} from '@/lib/operator-page'
+import { getTranslations } from "next-intl/server";
 
-export const dynamic =
-    'force-dynamic'
+import type { PlanQuestion } from "@/components/admin/plan-check";
+import { WeddingsPageClient } from "@/components/admin/weddings-page-client";
+import { formatDay } from "@/lib/dates";
+import { logFailure } from "@/lib/log";
+import { requireOperatorPage } from "@/lib/operator-page";
+import { addonsInUse, albumEndsOn, retentionAfterChange, suggestPlan, usedBeyondPlan } from "@/lib/plan-check";
+import { getWeddingEntitlements, isPlanId, PLAN_IDS } from "@/lib/plans";
 
-interface Props {
-    params: Promise<{
-        locale: string
-    }>
-}
+export const dynamic = "force-dynamic";
 
-type RawWeddingSettings = {
-    theme_color?: string | null
-    enable_find_seat?: boolean | null
-    enable_photo_upload?: boolean | null
-}
-
-type RawWedding = {
-    id: string
-    groom_name: string | null
-    bride_name: string | null
-    groom_email?: string | null
-    bride_email?: string | null
-    slug: string | null
-    wedding_date: string | null
-    created_at: string | null
-    wedding_settings?:
-        | RawWeddingSettings
-        | RawWeddingSettings[]
-        | null
-}
-
-export default async function AdminWeddingsListPage({
-                                                        params,
-                                                    }: Props) {
-    const {locale} =
-        await params
-
-    const {user, service} = await requireOperatorPage(locale)
-
-    const {
-        data,
-        error,
-    } =
-        await service
-            .from('weddings')
-            .select(`
-                id,
-                groom_name,
-                bride_name,
-                groom_email,
-                bride_email,
-                slug,
-                wedding_date,
-                created_at,
-                wedding_settings (
-                    theme_color,
-                    enable_find_seat,
-                    enable_photo_upload
-                )
-            `)
-            .order(
-                'created_at',
-                {
-                    ascending:
-                        false,
-                }
-            )
-
-    if (error) {
-        throw new Error(
-            error.message
-        )
-    }
+export default async function AdminWeddingsListPage({ params }: { params: Promise<{ locale: string }> }) {
+    const { locale } = await params;
+    const { user, service } = await requireOperatorPage(locale);
 
     /*
-     * Supabase's generated TypeScript types
-     * currently don't understand the nested
-     * wedding_settings relationship correctly.
-     *
-     * Normalize the database result here so
-     * the client gets one stable shape.
+     * Everything the quick-edit form on this page shows. Its Wedding type
+     * lists the fields as required: one missing here does not compile.
      */
-    const rawWeddings =
-        (data ??
-            []) as unknown as RawWedding[]
+    const [{ data: weddings, error }, usage, t] = await Promise.all([
+        service.from("weddings")
+            .select(`
+                id, groom_name, bride_name, groom_email, bride_email, slug, wedding_date, created_at, plan, addons,
+                wedding_settings(
+                    theme_hue, enable_find_seat, enable_photo_upload, auto_approve_uploads, notification_locale,
+                    venue_name, venue_address, event_time, program, rsvp_deadline, enable_reminders, photo_retention_days
+                )
+            `)
+            .order("created_at", { ascending: false }),
+        service.rpc("wedding_plan_usage"),
+        getTranslations({ locale, namespace: "weddings.planCheck" }),
+    ]);
+    if (error) throw new Error("Unable to load weddings");
+    // Only a hint: the list works without it.
+    if (usage.error) logFailure("Unable to compare plans with their use", usage.error);
 
-    const weddings: WeddingRow[] =
-        rawWeddings.map(
-            (
-                wedding
-            ) => {
-                const settings:
-                    | WeddingSettings
-                    | WeddingSettings[]
-                    | null =
-                    wedding.wedding_settings ??
-                    null
+    const usageOf = new Map(usage.data?.map((row) => [row.wedding_id, row]));
+    const list = new Intl.ListFormat(locale, { type: "conjunction" });
+    const questions = weddings.flatMap((wedding): PlanQuestion[] => {
+        const used = usageOf.get(wedding.id);
+        const beyond = used ? usedBeyondPlan(wedding.plan, wedding.addons, used) : [];
+        if (!used || !beyond.length) return [];
 
-                return {
-                    id:
-                    wedding.id,
+        const date = wedding.wedding_date;
+        const days = wedding.wedding_settings?.photo_retention_days ?? null;
+        const addons = addonsInUse(wedding.addons, used.api);
+        return [{
+            id: wedding.id,
+            name: [wedding.groom_name, wedding.bride_name].filter(Boolean).join(" & ") || (wedding.slug ?? ""),
+            date: date && formatDay(locale, date),
+            uses: list.format(beyond.map((feature) => t(`uses.${feature}`, { count: used.guests }))),
+            plan: isPlanId(wedding.plan) ? wedding.plan : "basic",
+            suggested: suggestPlan(wedding.plan, wedding.addons, used),
+            // Shown for the selected plan, so nobody shortens an album without seeing it.
+            photosUntil: used.photos && date
+                ? Object.fromEntries(PLAN_IDS.map((plan) => [plan, formatDay(locale, albumEndsOn(date, retentionAfterChange({
+                    storageDays: getWeddingEntitlements(plan, addons).storageDays,
+                    weddingDate: date, before: { weddingDate: date, days },
+                })))])) as PlanQuestion["photosUntil"]
+                : null,
+        }];
+    });
 
-                    groom_name:
-                    wedding.groom_name,
-
-                    bride_name:
-                    wedding.bride_name,
-
-                    groom_email:
-                        wedding.groom_email ??
-                        null,
-
-                    bride_email:
-                        wedding.bride_email ??
-                        null,
-
-                    slug:
-                    wedding.slug,
-
-                    wedding_date:
-                    wedding.wedding_date,
-
-                    created_at:
-                    wedding.created_at,
-
-                    wedding_settings:
-                    settings,
-                }
-            }
-        )
-
-    return (
-        <WeddingsPageClient
-            weddings={
-                weddings
-            }
-            adminEmail={
-                user.email ??
-                ''
-            }
-        />
-    )
+    return <WeddingsPageClient weddings={weddings} planQuestions={questions} adminEmail={user.email ?? ""} />;
 }

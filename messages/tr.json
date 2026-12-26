@@ -177,7 +177,6 @@
       "message": "Mesaj",
       "close": "Kapat",
       "photoCount": "{count} fotoğraf",
-      "seating": "Oturma Düzeni",
       "download": "İndir",
       "deletePermanently": "Kalıcı olarak sil",
       "copyLink": "Bağlantıyı kopyala",
@@ -449,7 +448,9 @@
       "noNameColumns": "Bu CSV'de ad / soyad sütunları bulunamadı",
       "importSuccess": "{imported} misafir içe aktarıldı, {skipped} atlandı",
       "importNothingImported": "Bu dosyadan hiç misafir içe aktarılmadı",
-      "importFailed": "Bu dosyadan misafirler içe aktarılamadı"
+      "importFailed": "Bu dosyadan misafirler içe aktarılamadı",
+      "noteColumn": "Not",
+      "linkColumn": "Kişisel bağlantı"
     },
     "copyPersonalLink": "Kişisel bağlantıyı kopyala",
     "personalLinkCopied": "Kişisel bağlantı panoya kopyalandı",
@@ -538,6 +539,23 @@
         "created": "Düğün oluşturuldu",
         "updated": "Düğün güncellendi",
         "deleted": "Düğün silindi"
+      },
+      "event": {
+        "title": "Etkinlik bilgileri",
+        "description": "Misafirler bunu düğün sayfasında ve kişisel bağlantılarında görür. Boş alanlar gösterilmez.",
+        "venueName": "Mekân",
+        "venueNamePlaceholder": "örn. Hotel Panorama",
+        "time": "Başlangıç saati",
+        "venueAddress": "Adres",
+        "venueAddressPlaceholder": "Sokak, numara, şehir",
+        "program": "Program",
+        "programPlaceholder": "16:00 Nikâh\n18:00 Yemek",
+        "programHint": "Her satıra bir madde, önce saat.",
+        "rsvpDeadline": "Son yanıt tarihi",
+        "rsvpDeadlineHint": "Bu günden sonra misafirler yanıtlarını değiştiremez. Siz değiştirebilirsiniz.",
+        "reminders": "Çifte hatırlatma e-postaları",
+        "remindersDescription": "Bekleyen yanıtlar, kesin misafir sayısı ve düğünden önceki hafta. Fotoğraflar silinmeden önceki uyarı her zaman gönderilir.",
+        "coupleCanEdit": "Çift de bunu kendi sayfasında değiştirebilir."
       }
     },
   "plan": {
@@ -546,7 +564,8 @@
     "basic": "Temel",
     "premium": "Premium",
     "unlimited": "Sınırsız",
-    "custom": "Özel Tasarım"
+    "custom": "Özel Tasarım",
+      "photosUntil": "Fotoğraflar {date} tarihine kadar saklanır."
   },
   "addons": {
     "sectionTitle": "Ek özellikler",
@@ -560,7 +579,25 @@
     "rsvpApiAccess": "RSVP API erişimi",
     "qrCode": "QR kod",
     "personalGuestLinks": "Kişisel misafir bağlantıları"
-  }
+  },
+    "planCheck": {
+      "title": "{count} düğün, planının içerdiğinden fazlasını kullanıyor",
+      "description": "Hızlı düzenlemedeki eski bir hata, bir düğünü Temel planına döndürebiliyordu. Sattığınız planı seçin. Renk, e-posta dili ve fotoğraf onayı da sıfırlanmış olabilir: kontrol etmek için isimlere tıklayın.",
+      "reason": "Plan {plan}, ancak kullanılanlar: {uses}.",
+      "uses": {
+        "photos": "fotoğraflar",
+        "gallery": "paylaşılan galeri",
+        "seating": "masalar",
+        "personalLinks": "kişisel misafir bağlantıları",
+        "api": "RSVP API",
+        "guests": "{count} misafir"
+      },
+      "choose": "{name} için plan",
+      "save": "Planı kaydet",
+      "saved": "{name} artık {plan} planında",
+      "failed": "Plan kaydedilemedi. Lütfen tekrar deneyin.",
+      "showAll": "{count} düğünün tümünü göster"
+    }
   },
   "status": {
     "upcoming": "Yaklaşan",
@@ -592,7 +629,10 @@
     "maxPhotosTotal": "Toplam fotoğraf sayısı en fazla 10.000 olabilir",
     "maxPhotosPerGuest": "Davetli başına en fazla 100 fotoğraf olabilir",
     "maxRetentionDays": "Fotoğraf saklama süresi 3650 günü aşamaz",
-    "seatsMismatch": "Kenarlarındaki koltuk sayısı toplam koltuk sayısına eşit olmalıdır"
+    "seatsMismatch": "Kenarlarındaki koltuk sayısı toplam koltuk sayısına eşit olmalıdır",
+    "invalidTime": "16:00 gibi bir saat girin",
+    "invalidDate": "Geçerli bir tarih girin",
+    "deadlineAfterWedding": "Bu tarih düğünden sonra olamaz"
   },
   "wedding": {
     "welcome": "Bizimle kutlamaya davetlisiniz",
@@ -725,6 +765,14 @@
       "searchFailed": "Bağlantını kontrol et. Birkaç saniye içinde otomatik olarak tekrar deneyeceğiz…",
       "keepTyping": "Yerinizi bulmak için yazmaya devam edin…",
       "madeWithWedora": "Wedora ile yapıldı"
+    },
+    "event": {
+      "title": "Yer ve saat",
+      "startsAt": "Başlangıç {time}",
+      "directions": "Yol tarifi",
+      "addToCalendar": "Takvime ekle",
+      "googleCalendar": "Bunun yerine Google Takvim’e ekle",
+      "program": "Program"
     }
   },
   "pricing": {
@@ -967,11 +1015,69 @@
     "seating": {
       "title": "Masa Oturma Düzeni",
       "seatedCount": "{seated}/{total} davetli yerleştirildi",
-      "photos": "Fotoğraflar",
-      "logout": "Çıkış Yap",
       "guests": "Davetliler ({count})",
       "table": "Masa {number}",
       "noTable": "Masa yok"
+    },
+    "nav": {
+      "photos": "Fotoğraflar",
+      "guests": "Misafirler",
+      "seating": "Oturma",
+      "logout": "Çıkış yap",
+      "details": "Bilgiler",
+      "label": "Düğününüz"
+    },
+    "guests": {
+      "title": "Misafirler ve yanıtlar",
+      "people": "{count, plural, =0 {Henüz kimse kabul etmedi} one {# kişi geliyor} other {# kişi geliyor}}",
+      "summary": "{total} davetten {answered} tanesi yanıtlandı.",
+      "closesOn": "Misafirler {date} tarihine kadar yanıt verebilir.",
+      "closedOn": "Yanıtlar {date} sonunda kapandı.",
+      "search": "İsme göre ara",
+      "download": "Listeyi indir",
+      "columns": {
+        "firstName": "Ad",
+        "lastName": "Soyad",
+        "reply": "Yanıt",
+        "people": "Kişi",
+        "table": "Masa",
+        "note": "Not"
+      },
+      "status": {
+        "all": "Tümü",
+        "confirmed": "Geliyor",
+        "pending": "Yanıt yok",
+        "declined": "Gelmiyor"
+      },
+      "noMatch": "Eşleşen misafir yok.",
+      "empty": "Misafir listeniz boş. Düğün sayfanızı hazırlayan ekip tarafından doldurulur.",
+      "partyOf": "{count} kişi",
+      "table": "Masa {number}",
+      "invite": {
+        "open": "Bağlantı gönder",
+        "openFor": "{name} için yanıt bağlantısı gönder",
+        "title": "{name} için mesaj",
+        "description": "Bu bağlantı yalnızca bu misafir içindir. Bağlantıya sahip olan herkes onun adına yanıt verebilir.",
+        "textLabel": "Mesaj",
+        "message": "Merhaba {name}, düğünümüze geliyor musun? Lütfen buradan haber ver:",
+        "messageWithDeadline": "Merhaba {name}, düğünümüze geliyor musun? Lütfen {date} tarihine kadar haber ver:",
+        "share": "Viber, SMS ve diğerleri",
+        "copy": "Kopyala",
+        "copied": "Mesaj kopyalandı",
+        "copyFailed": "Kopyalama çalışmadı. Metni seçip kendiniz kopyalayın.",
+        "loading": "Bağlantı yükleniyor",
+        "failed": "Bağlantı yüklenemedi. Bu pencereyi kapatıp yeniden deneyin."
+      }
+    },
+    "details": {
+      "title": "Yer ve saat",
+      "description": "Kaydettiğiniz anda misafirleriniz bunu düğün sayfanızda ve kişisel bağlantılarında görür. Boş alanlar gösterilmez.",
+      "deadlineHint": "Bu günden sonra misafirleriniz yanıt veremez veya yanıtını değiştiremez. Sınır istemiyorsanız boş bırakın.",
+      "save": "Kaydet",
+      "saved": "Kaydedildi. Misafirleriniz artık görüyor.",
+      "failed": "Kaydedilemedi. Alanları kontrol edip tekrar deneyin.",
+      "preview": "Düğün sayfanızı görün",
+      "fixed": "İsimler ve tarih, düğün sayfanızı hazırlayan ekip tarafından değiştirilir."
     }
   },
   "notFound": {
@@ -1118,6 +1224,9 @@
     "submitting": "Kaydediliyor…",
     "submitSuccess": "RSVP'niz kaydedildi",
     "submitError": "RSVP'niz kaydedilemedi. Lütfen tekrar deneyin.",
-    "lastResponded": "Son güncelleme {date}"
+    "lastResponded": "Son güncelleme {date}",
+    "replyBy": "Lütfen en geç {date} tarihinde yanıt verin.",
+    "closed": "Yanıtlar kapandı. Bir değişiklik olduysa lütfen çifti arayın.",
+    "closedOn": "Yanıtlar {date} sonunda kapandı. Bir değişiklik olduysa lütfen çifti arayın."
   }
 }

@@ -3,12 +3,15 @@
 import { revalidatePath, updateTag } from "next/cache";
 import { z } from "zod";
 
+import { logFailure } from "@/lib/log";
 import { getOperator } from "@/lib/operator";
+import { addonsInUse, retentionAfterChange } from "@/lib/plan-check";
 import { floorPlanTag } from "@/lib/public-seating";
 import type { createServiceClient } from "@/lib/supabase/server";
 import { generateRandomPassword } from "@/lib/generate-password";
-import { getWeddingEntitlements } from "@/lib/plans";
-import { createWeddingSchema, updateWeddingSchema, type CreateWeddingInput } from "@/schemas";
+import { getWeddingEntitlements, isAddonId, isPlanId, type PlanId } from "@/lib/plans";
+import { refreshPublicWedding } from "@/lib/wedding-cache";
+import { createWeddingSchema, updateWeddingSchema, type CreateWeddingInput, type UpdateWeddingInput } from "@/schemas";
 import type { Json } from "@/types/database";
 
 async function provisionCouple(
@@ -36,7 +39,7 @@ async function provisionCouple(
 }
 
 function invalidateWedding(slug: string | null) {
-    if (slug) updateTag(`wedding-${slug}`);
+    refreshPublicWedding(slug);
     revalidatePath("/[locale]/admin/weddings", "page");
     revalidatePath("/[locale]/admin/weddings/[weddingId]", "layout");
 }
@@ -82,7 +85,7 @@ export async function createWedding(input: CreateWeddingInput) {
     return { success: true as const, weddingId, ...result };
 }
 
-export async function updateWedding(weddingId: string, input: Partial<CreateWeddingInput>) {
+export async function updateWedding(weddingId: string, input: UpdateWeddingInput) {
     const parsed = updateWeddingSchema.safeParse(input);
     if (!parsed.success || !z.string().uuid().safeParse(weddingId).success) {
         return { success: false as const, error: "Invalid wedding details" };
@@ -91,7 +94,7 @@ export async function updateWedding(weddingId: string, input: Partial<CreateWedd
     if (!actor) return { success: false as const, error: "Access denied" };
 
     const { data: current } = await actor.service.from("weddings")
-        .select("slug, groom_email, bride_email, plan, addons")
+        .select("slug, groom_email, bride_email, plan, addons, wedding_date, wedding_settings(rsvp_deadline, photo_retention_days)")
         .eq("id", weddingId).maybeSingle();
     if (!current) return { success: false as const, error: "Wedding not found" };
 
@@ -104,16 +107,34 @@ export async function updateWedding(weddingId: string, input: Partial<CreateWedd
 
     const settings: Record<string, Json> = {};
     for (const key of ["theme_hue", "enable_find_seat", "enable_photo_upload", "auto_approve_uploads",
-        "max_photos_total", "max_photos_per_guest", "notification_locale"] as const) {
+        "max_photos_total", "max_photos_per_guest", "notification_locale", "enable_reminders"] as const) {
         const value = values[key];
         if (Object.hasOwn(input, key) && value !== undefined) settings[key] = value;
     }
-    if (Object.hasOwn(wedding, "plan") || Object.hasOwn(wedding, "addons") || values.photo_retention_days !== undefined) {
+    for (const key of ["venue_name", "venue_address", "event_time", "program", "rsvp_deadline"] as const) {
+        const value = values[key];
+        if (Object.hasOwn(input, key) && value !== undefined) settings[key] = value || null;
+    }
+    // A partial update can name only one of the two dates, so compare with the stored other one.
+    const deadline = settings.rsvp_deadline === undefined ? current.wedding_settings?.rsvp_deadline : values.rsvp_deadline;
+    const weddingDate = values.wedding_date ?? current.wedding_date;
+    if (deadline && weddingDate && deadline > weddingDate) {
+        return { success: false as const, error: "The RSVP deadline must not be after the wedding" };
+    }
+    const planChosen = Object.hasOwn(wedding, "plan") || Object.hasOwn(wedding, "addons");
+    if (planChosen || values.photo_retention_days !== undefined || Object.hasOwn(wedding, "wedding_date")) {
+        const stored = current.wedding_settings?.photo_retention_days ?? 90;
         const { storageDays } = getWeddingEntitlements(
             Object.hasOwn(wedding, "plan") ? values.plan : current.plan,
             Object.hasOwn(wedding, "addons") ? values.addons : current.addons,
         );
-        settings.photo_retention_days = Math.min(values.photo_retention_days ?? storageDays, storageDays);
+        settings.photo_retention_days = retentionAfterChange({
+            storageDays: planChosen || values.photo_retention_days !== undefined
+                ? Math.min(values.photo_retention_days ?? storageDays, storageDays)
+                : stored,
+            weddingDate,
+            before: { weddingDate: current.wedding_date, days: stored },
+        });
     }
 
     const { error } = await actor.service.rpc("save_wedding_configuration", {
@@ -123,6 +144,12 @@ export async function updateWedding(weddingId: string, input: Partial<CreateWedd
         p_settings: settings,
     });
     if (error) return { success: false as const, error: "Unable to update wedding" };
+    if (planChosen) {
+        // An operator has chosen the plan, so the list no longer asks about it.
+        const { error: confirmError } = await actor.service.from("wedding_settings")
+            .update({ plan_confirmed_at: new Date().toISOString() }).eq("wedding_id", weddingId);
+        if (confirmError) logFailure("Unable to record the chosen plan", confirmError);
+    }
 
     const result = await provisionCouple(actor.service, weddingId, [
         { email: values.groom_email?.toLowerCase() !== current.groom_email?.toLowerCase() ? values.groom_email : null, role: "groom" },
@@ -130,6 +157,22 @@ export async function updateWedding(weddingId: string, input: Partial<CreateWedd
     ]);
     invalidateWedding(current.slug);
     return { success: true as const, ...result };
+}
+
+/** Sets the plan of a wedding that uses more than its plan includes (see lib/plan-check.ts). */
+export async function confirmWeddingPlan(weddingId: string, plan: PlanId): Promise<{ success: boolean }> {
+    if (!z.string().uuid().safeParse(weddingId).success || !isPlanId(plan)) return { success: false };
+    const actor = await getOperator();
+    if (!actor) return { success: false };
+
+    const [wedding, keys] = await Promise.all([
+        actor.service.from("weddings").select("addons").eq("id", weddingId).maybeSingle(),
+        actor.service.from("wedding_rsvp_api_keys").select("id", { count: "exact", head: true })
+            .eq("wedding_id", weddingId).is("revoked_at", null),
+    ]);
+    if (!wedding.data || keys.error) return { success: false };
+    const addons = addonsInUse(wedding.data.addons, Boolean(keys.count)).filter(isAddonId);
+    return { success: (await updateWedding(weddingId, { plan, addons })).success };
 }
 
 export async function eraseWedding(weddingId: string, slug: string) {

@@ -2,29 +2,24 @@ import {Camera, Heart, Image as ImageIcon, MapPin, Sparkles,} from 'lucide-react
 import {getLocale, getTranslations,} from 'next-intl/server'
 
 import {BottomNav} from '@/components/bottom-nav'
+import {EventDetails} from '@/components/event-details'
 import {HomeSearch} from '@/components/home-search'
 import {demoWedding as wedding, demoGuests as guests, demoTables as tables, demoVenueElements as venueElements} from '@/lib/demo-wedding'
+import {formatDay} from '@/lib/dates'
 import {Link} from '@/lib/navigation'
 
 const DEMO_NAV_SLUG = 'demo'
 
 export default async function DemoHomePage() {
     const t = await getTranslations('wedding')
+    const guest = await getTranslations('guestLink')
     const locale = await getLocale()
 
     const settings = wedding.wedding_settings
 
     const formattedDate =
         wedding.wedding_date
-            ? new Intl.DateTimeFormat(locale, {
-                day: 'numeric',
-                month: 'long',
-                year: 'numeric',
-            }).format(
-                new Date(
-                    wedding.wedding_date
-                )
-            )
+            ? formatDay(locale, wedding.wedding_date)
             : null
 
     return (
@@ -87,6 +82,16 @@ export default async function DemoHomePage() {
                             {formattedDate}
                         </p>
                     )}
+
+                    <EventDetails
+                        locale={locale}
+                        slug={DEMO_NAV_SLUG}
+                        title={guest('weddingOf', {bride: wedding.bride_name, groom: wedding.groom_name})}
+                        date={wedding.wedding_date}
+                        details={settings}
+                        demo
+                        className="mt-6"
+                    />
                 </section>
 
                 {/* Main experience */}

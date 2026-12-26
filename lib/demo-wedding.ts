@@ -11,7 +11,10 @@ export const demoWedding = {
     bride_name: "Maya",
     groom_name: "Leo",
     wedding_date: "2027-06-12",
-    wedding_settings: { enable_find_seat: true, enable_photo_upload: true, theme_hue: 355 },
+    wedding_settings: {
+        enable_find_seat: true, enable_photo_upload: true, theme_hue: 355,
+        venue_name: "Villa Limonaia", venue_address: "Bellagio, Lago di Como", event_time: "16:00:00", program: null,
+    },
 };
 
 const TABLE_SIZE = 128;

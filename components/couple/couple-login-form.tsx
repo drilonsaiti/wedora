@@ -17,10 +17,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { loginCouple } from "@/actions/auth";
+import type { CouplePage } from "@/lib/couple-pages";
 import { Link } from "@/lib/navigation";
 import { coupleLoginSchema, type CoupleLoginValues } from "@/schemas";
 
-export function CoupleLoginForm() {
+/** `next` is the page the visitor asked for before the login. */
+export function CoupleLoginForm({ next }: { next?: CouplePage }) {
     const router = useRouter();
 
     const t = useTranslations("auth");
@@ -68,7 +70,9 @@ export function CoupleLoginForm() {
                 return;
             }
 
-            router.push(result.needsPasswordChange ? "/couple/reset-password" : `/couple/weddings/${result.weddingId}`);
+            router.push(result.needsPasswordChange
+                ? "/couple/reset-password"
+                : `/couple/weddings/${result.weddingId}${next ? `/${next}` : ""}`);
 
             router.refresh();
         } catch {

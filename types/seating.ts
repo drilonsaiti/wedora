@@ -49,6 +49,11 @@ export type CoupleGuest = Pick<GuestWithTable,
     "id" | "first_name" | "last_name" | "initials" | "table_id" | "created_at"
 > & { tables: Pick<Table, "number"> | null };
 
+/** The couple's guest list, with what each guest answered. */
+export type CoupleReply = Pick<GuestWithTable,
+    "id" | "first_name" | "last_name" | "created_at" | "rsvp_status" | "rsvp_party_size" | "rsvp_note"
+> & { tables: Pick<Table, "number"> | null };
+
 export type PublicSeatGuest = Pick<GuestWithTable,
     "id" | "first_name" | "last_name" | "initials" | "table_id" | "seat_id" | "tables" | "table_seats"
 >;

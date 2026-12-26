@@ -167,7 +167,6 @@
       "showMessages": "Afficher les messages des invités dans la galerie",
       "manageShareLinks": "Gérer les liens de partage",
       "photoCount": "{count} photos",
-      "seating": "Plan de table",
       "preparingZip": "Préparation…",
       "noPhotosMatchingFilter": "Essayez un autre filtre ou attendez que les invités téléchargent des photos.",
       "linkExpiresAfter": "Le lien expire après",
@@ -348,6 +347,23 @@
         "created": "Mariage créé",
         "updated": "Mariage mis à jour",
         "deleted": "Mariage supprimé"
+      },
+      "event": {
+        "title": "Informations sur la fête",
+        "description": "Les invités voient ces informations sur la page du mariage et sur leur lien personnel. Les champs vides ne sont pas affichés.",
+        "venueName": "Lieu",
+        "venueNamePlaceholder": "p. ex. Hôtel Panorama",
+        "time": "Heure de début",
+        "venueAddress": "Adresse",
+        "venueAddressPlaceholder": "Rue, numéro, ville",
+        "program": "Programme",
+        "programPlaceholder": "16:00 Cérémonie\n18:00 Dîner",
+        "programHint": "Un élément par ligne, en commençant par l’heure.",
+        "rsvpDeadline": "Réponses jusqu’au",
+        "rsvpDeadlineHint": "Après ce jour, les invités ne peuvent plus modifier leur réponse. Vous le pouvez toujours.",
+        "reminders": "Rappels par e-mail au couple",
+        "remindersDescription": "Réponses manquantes, nombre final d’invités et semaine avant le mariage. L’avertissement avant la suppression des photos est toujours envoyé.",
+        "coupleCanEdit": "Le couple peut aussi les modifier sur sa propre page."
       }
     },
     "plan": {
@@ -356,7 +372,8 @@
       "basic": "Basique",
       "premium": "Premium",
       "unlimited": "Illimité",
-      "custom": "Design personnalisé"
+      "custom": "Design personnalisé",
+      "photosUntil": "Les photos sont conservées jusqu’au {date}."
     },
     "addons": {
       "sectionTitle": "Options",
@@ -370,6 +387,24 @@
       "rsvpApiAccess": "Accès API RSVP",
       "qrCode": "Code QR",
       "personalGuestLinks": "Liens personnels pour les invités"
+    },
+    "planCheck": {
+      "title": "{count, plural, one {# mariage utilise} other {# mariages utilisent}} plus que ce que la formule comprend",
+      "description": "Une ancienne erreur de la modification rapide pouvait remettre un mariage sur la formule Basique. Choisissez la formule vendue. La couleur, la langue des e-mails et la validation des photos ont peut-être aussi été réinitialisées : cliquez sur les noms pour vérifier.",
+      "reason": "Formule {plan}, mais utilise {uses}.",
+      "uses": {
+        "photos": "des photos",
+        "gallery": "une galerie partagée",
+        "seating": "des tables",
+        "personalLinks": "des liens personnels",
+        "api": "l’API RSVP",
+        "guests": "{count} invités"
+      },
+      "choose": "Formule pour {name}",
+      "save": "Enregistrer",
+      "saved": "{name} : formule {plan} enregistrée",
+      "failed": "La formule n’a pas pu être enregistrée. Veuillez réessayer.",
+      "showAll": "Afficher les {count}"
     }
   },
   "status": {
@@ -402,7 +437,10 @@
     "maxPhotosTotal": "Le nombre total maximal de photos ne peut pas dépasser 10 000",
     "maxPhotosPerGuest": "Le nombre maximal de photos par invité ne peut pas dépasser 100",
     "maxRetentionDays": "La durée de conservation des photos ne peut pas dépasser 3650 jours",
-    "seatsMismatch": "Le nombre de places sur chaque côté doit correspondre au nombre total de places"
+    "seatsMismatch": "Le nombre de places sur chaque côté doit correspondre au nombre total de places",
+    "invalidTime": "Saisissez une heure, par exemple 16:00",
+    "invalidDate": "Saisissez une date valide",
+    "deadlineAfterWedding": "Cette date ne peut pas être après le mariage"
   },
   "wedding": {
     "welcome": "Vous êtes invités à célébrer avec nous",
@@ -535,7 +573,15 @@
     "yourSeat": "Votre place",
     "seat": "Place",
     "venueMapDescription": "Suivez l'itinéraire mis en évidence depuis l'entrée jusqu'à votre table.",
-    "mapInteractionHint": "Faites glisser ou faites défiler le plan pour explorer le lieu."
+    "mapInteractionHint": "Faites glisser ou faites défiler le plan pour explorer le lieu.",
+    "event": {
+      "title": "Lieu et heure",
+      "startsAt": "Début à {time}",
+      "directions": "Itinéraire",
+      "addToCalendar": "Ajouter au calendrier",
+      "googleCalendar": "Ajouter plutôt à Google Agenda",
+      "program": "Programme"
+    }
   },
   "pricing": {
     "eyebrow": "Tarifs",
@@ -777,11 +823,69 @@
     "seating": {
       "title": "Plan de table",
       "seatedCount": "{seated}/{total} invités placés",
-      "photos": "Photos",
-      "logout": "Déconnexion",
       "guests": "Invités ({count})",
       "table": "Table {number}",
       "noTable": "Aucune table"
+    },
+    "nav": {
+      "photos": "Photos",
+      "guests": "Invités",
+      "seating": "Plan de table",
+      "logout": "Se déconnecter",
+      "details": "Détails",
+      "label": "Votre mariage"
+    },
+    "guests": {
+      "title": "Invités et réponses",
+      "people": "{count, plural, =0 {Personne n’a encore accepté} one {# personne vient} other {# personnes viennent}}",
+      "summary": "{answered} invitations sur {total} ont reçu une réponse.",
+      "closesOn": "Les invités peuvent répondre jusqu’au {date}.",
+      "closedOn": "Les réponses étaient possibles jusqu’au {date}.",
+      "search": "Rechercher par nom",
+      "download": "Télécharger la liste",
+      "columns": {
+        "firstName": "Prénom",
+        "lastName": "Nom",
+        "reply": "Réponse",
+        "people": "Personnes",
+        "table": "Table",
+        "note": "Mot"
+      },
+      "status": {
+        "all": "Tous",
+        "confirmed": "Présent",
+        "pending": "Sans réponse",
+        "declined": "Absent"
+      },
+      "noMatch": "Aucun invité trouvé.",
+      "empty": "Votre liste d’invités est vide. Elle est remplie par l’équipe qui a créé votre page de mariage.",
+      "partyOf": "{count} personnes",
+      "table": "Table {number}",
+      "invite": {
+        "open": "Envoyer le lien",
+        "openFor": "Envoyer le lien de réponse à {name}",
+        "title": "Message à {name}",
+        "description": "Ce lien est réservé à cet invité. Toute personne qui l’a peut répondre à sa place.",
+        "textLabel": "Message",
+        "message": "Bonjour {name}, seras-tu à notre mariage ? Réponds-nous ici :",
+        "messageWithDeadline": "Bonjour {name}, seras-tu à notre mariage ? Réponds-nous d’ici le {date} :",
+        "share": "Viber, SMS, etc.",
+        "copy": "Copier",
+        "copied": "Message copié",
+        "copyFailed": "La copie n’a pas fonctionné. Sélectionnez le texte et copiez-le vous-même.",
+        "loading": "Chargement du lien",
+        "failed": "Le lien n’a pas pu être chargé. Fermez cette fenêtre et réessayez."
+      }
+    },
+    "details": {
+      "title": "Lieu et heure",
+      "description": "Vos invités voient ces informations sur votre page de mariage et sur leur lien personnel dès que vous enregistrez. Les champs vides ne sont pas affichés.",
+      "deadlineHint": "Après ce jour, vos invités ne peuvent plus répondre ni modifier leur réponse. Laissez vide pour ne pas fixer de limite.",
+      "save": "Enregistrer",
+      "saved": "Enregistré. Vos invités le voient maintenant.",
+      "failed": "L’enregistrement a échoué. Vérifiez les champs et réessayez.",
+      "preview": "Voir votre page de mariage",
+      "fixed": "Les noms et la date sont modifiés par l’équipe qui a créé votre page de mariage."
     }
   },
   "seating": {
@@ -968,7 +1072,9 @@
       "noNameColumns": "Impossible de trouver les colonnes prénom / nom dans ce CSV",
       "importSuccess": "{imported} invités importés, {skipped} ignorés",
       "importNothingImported": "Aucun invité n'a été importé depuis ce fichier",
-      "importFailed": "Échec de l'importation des invités depuis ce fichier"
+      "importFailed": "Échec de l'importation des invités depuis ce fichier",
+      "noteColumn": "Mot",
+      "linkColumn": "Lien personnel"
     },
     "copyPersonalLink": "Copier le lien personnel",
     "personalLinkCopied": "Lien personnel copié dans le presse-papiers",
@@ -1118,6 +1224,9 @@
     "submitting": "Enregistrement…",
     "submitSuccess": "Votre RSVP a été enregistré",
     "submitError": "Échec de l'enregistrement de votre RSVP. Veuillez réessayer.",
-    "lastResponded": "Dernière mise à jour {date}"
+    "lastResponded": "Dernière mise à jour {date}",
+    "replyBy": "Merci de répondre avant le {date} inclus.",
+    "closed": "Les réponses sont closes. Si quelque chose a changé, contactez directement le couple.",
+    "closedOn": "Les réponses étaient possibles jusqu’au {date}. Si quelque chose a changé, contactez directement le couple."
   }
 }

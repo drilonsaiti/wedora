@@ -177,7 +177,6 @@
       "message": "Mesazhi",
       "close": "Mbyll",
       "photoCount": "{count} foto",
-      "seating": "Sistemimi",
       "download": "Shkarko",
       "deletePermanently": "Fshi përgjithmonë",
       "copyLink": "Kopjo linkun",
@@ -449,7 +448,9 @@
       "noNameColumns": "Nuk u gjetën kolona emri / mbiemri në këtë CSV",
       "importSuccess": "U importuan {imported} mysafirë, u anashkaluan {skipped}",
       "importNothingImported": "Asnjë mysafir nuk u importua nga ky skedar",
-      "importFailed": "Importimi i mysafirëve nga ky skedar dështoi"
+      "importFailed": "Importimi i mysafirëve nga ky skedar dështoi",
+      "noteColumn": "Shënim",
+      "linkColumn": "Lidhja personale"
     },
     "copyPersonalLink": "Kopjo lidhjen personale",
     "personalLinkCopied": "Lidhja personale u kopjua në clipboard",
@@ -538,6 +539,23 @@
         "created": "Dasma u krijua",
         "updated": "Dasma u përditësua",
         "deleted": "Dasma u fshi"
+      },
+      "event": {
+        "title": "Të dhënat e festës",
+        "description": "Të ftuarit e shohin këtë në faqen e dasmës dhe në lidhjen e tyre personale. Fushat bosh nuk shfaqen.",
+        "venueName": "Lokali",
+        "venueNamePlaceholder": "p.sh. Hotel Panorama",
+        "time": "Ora e fillimit",
+        "venueAddress": "Adresa",
+        "venueAddressPlaceholder": "Rruga, numri, qyteti",
+        "program": "Programi",
+        "programPlaceholder": "16:00 Ceremonia\n18:00 Darka",
+        "programHint": "Një pikë për rresht, me orën në fillim.",
+        "rsvpDeadline": "Përgjigje deri më",
+        "rsvpDeadlineHint": "Pas kësaj date të ftuarit nuk mund ta ndryshojnë përgjigjen. Ju mundeni ende.",
+        "reminders": "Email-e kujtese për çiftin",
+        "remindersDescription": "Përgjigjet që mungojnë, numri përfundimtar dhe java para dasmës. Paralajmërimi para fshirjes së fotove dërgohet gjithmonë.",
+        "coupleCanEdit": "Edhe çifti mund ta ndryshojë në faqen e vet."
       }
     },
     "plan": {
@@ -546,7 +564,8 @@
       "basic": "Bazë",
       "premium": "Premium",
       "unlimited": "Pa kufi",
-      "custom": "Dizajn i personalizuar"
+      "custom": "Dizajn i personalizuar",
+      "photosUntil": "Fotot ruhen deri më {date}."
     },
     "addons": {
       "sectionTitle": "Shtesa",
@@ -560,6 +579,24 @@
       "rsvpApiAccess": "Qasje në API RSVP",
       "qrCode": "Kod QR",
       "personalGuestLinks": "Lidhje personale për mysafirët"
+    },
+    "planCheck": {
+      "title": "{count, plural, one {# dasmë përdor} other {# dasma përdorin}} më shumë se sa përfshin plani",
+      "description": "Një gabim i mëparshëm te redaktimi i shpejtë mund ta kthente një dasmë në planin Bazë. Zgjidhni planin që keni shitur. Edhe ngjyra, gjuha e email-eve dhe miratimi i fotove mund të jenë rikthyer: klikoni emrat për t’i kontrolluar.",
+      "reason": "Plani {plan}, por përdor {uses}.",
+      "uses": {
+        "photos": "foto",
+        "gallery": "galeri të ndarë",
+        "seating": "tavolina",
+        "personalLinks": "lidhje personale për të ftuarit",
+        "api": "API-në RSVP",
+        "guests": "{count} të ftuar"
+      },
+      "choose": "Plani për {name}",
+      "save": "Ruaj planin",
+      "saved": "{name} tani ka planin {plan}",
+      "failed": "Plani nuk u ruajt. Provoni përsëri.",
+      "showAll": "Shfaq të gjitha ({count})"
     }
   },
   "status": {
@@ -592,7 +629,10 @@
     "maxPhotosTotal": "Numri maksimal i fotove nuk mund të kalojë 10,000",
     "maxPhotosPerGuest": "Numri maksimal i fotove për të ftuar nuk mund të kalojë 100",
     "maxRetentionDays": "Ruajtja e fotove nuk mund të kalojë 3650 ditë",
-    "seatsMismatch": "Numri i vendeve nëpër anët duhet të jetë i barabartë me numrin total të vendeve"
+    "seatsMismatch": "Numri i vendeve nëpër anët duhet të jetë i barabartë me numrin total të vendeve",
+    "invalidTime": "Shkruani një orë, p.sh. 16:00",
+    "invalidDate": "Shkruani një datë të vlefshme",
+    "deadlineAfterWedding": "Kjo datë nuk mund të jetë pas dasmës"
   },
   "wedding": {
     "welcome": "Jeni të ftuar të festoni me ne",
@@ -725,6 +765,14 @@
       "searchFailed": "Kontrollo lidhjen. Do të provojmë automatikisht përsëri pas pak sekondash…",
       "keepTyping": "Vazhdoni të shkruani për të gjetur vendin tuaj…",
       "madeWithWedora": "Krijuar me Wedora"
+    },
+    "event": {
+      "title": "Vendi dhe ora",
+      "startsAt": "Fillon në {time}",
+      "directions": "Si të arrini",
+      "addToCalendar": "Shto në kalendar",
+      "googleCalendar": "Shto në Google Calendar",
+      "program": "Programi"
     }
   },
   "pricing": {
@@ -967,11 +1015,69 @@
     "seating": {
       "title": "Sistemi i Tavolinave",
       "seatedCount": "{seated}/{total} të ftuar të vendosur",
-      "photos": "Fotot",
-      "logout": "Çkyçu",
       "guests": "Të ftuarit ({count})",
       "table": "Tavolina {number}",
       "noTable": "Pa tavolinë"
+    },
+    "nav": {
+      "photos": "Fotot",
+      "guests": "Të ftuarit",
+      "seating": "Ulëset",
+      "logout": "Dil",
+      "details": "Detajet",
+      "label": "Dasma juaj"
+    },
+    "guests": {
+      "title": "Të ftuarit dhe përgjigjet",
+      "people": "{count, plural, =0 {Askush nuk ka pranuar ende} one {Vjen # person} other {Vijnë # persona}}",
+      "summary": "{answered} nga {total} ftesa janë përgjigjur.",
+      "closesOn": "Të ftuarit mund të përgjigjen deri më {date}.",
+      "closedOn": "Përgjigjet ishin të hapura deri më {date}.",
+      "search": "Kërko sipas emrit",
+      "download": "Shkarko listën",
+      "columns": {
+        "firstName": "Emri",
+        "lastName": "Mbiemri",
+        "reply": "Përgjigja",
+        "people": "Persona",
+        "table": "Tavolina",
+        "note": "Shënim"
+      },
+      "status": {
+        "all": "Të gjithë",
+        "confirmed": "Vjen",
+        "pending": "Pa përgjigje",
+        "declined": "Nuk vjen"
+      },
+      "noMatch": "Nuk u gjet asnjë i ftuar.",
+      "empty": "Lista juaj e të ftuarve është bosh. Atë e plotëson ekipi që krijoi faqen e dasmës suaj.",
+      "partyOf": "{count} persona",
+      "table": "Tavolina {number}",
+      "invite": {
+        "open": "Dërgo lidhjen",
+        "openFor": "Dërgo lidhjen e përgjigjes te {name}",
+        "title": "Mesazh për {name}",
+        "description": "Lidhja është vetëm për këtë të ftuar. Kushdo që e ka mund të përgjigjet në emër të tij.",
+        "textLabel": "Mesazhi",
+        "message": "Përshëndetje {name}, a vjen në dasmën tonë? Na trego këtu:",
+        "messageWithDeadline": "Përshëndetje {name}, a vjen në dasmën tonë? Na trego deri më {date}:",
+        "share": "Viber, SMS etj.",
+        "copy": "Kopjo",
+        "copied": "Mesazhi u kopjua",
+        "copyFailed": "Kopjimi nuk funksionoi. Zgjidhni tekstin dhe kopjojeni vetë.",
+        "loading": "Lidhja po ngarkohet",
+        "failed": "Lidhja nuk u ngarkua. Mbyllni dritaren dhe provoni përsëri."
+      }
+    },
+    "details": {
+      "title": "Vendi dhe ora",
+      "description": "Të ftuarit tuaj e shohin këtë në faqen e dasmës dhe në lidhjen e tyre personale sapo ta ruani. Fushat bosh nuk shfaqen.",
+      "deadlineHint": "Pas kësaj date të ftuarit nuk mund të përgjigjen ose ta ndryshojnë përgjigjen. Lëreni bosh nëse nuk doni afat.",
+      "save": "Ruaj",
+      "saved": "U ruajt. Të ftuarit tuaj e shohin tani.",
+      "failed": "Nuk u ruajt. Kontrolloni fushat dhe provoni përsëri.",
+      "preview": "Shihni faqen e dasmës",
+      "fixed": "Emrat dhe datën i ndryshon ekipi që krijoi faqen e dasmës suaj."
     }
   },
   "notFound": {
@@ -1118,6 +1224,9 @@
     "submitting": "Duke ruajtur…",
     "submitSuccess": "RSVP-ja juaj u ruajt",
     "submitError": "Ruajtja e RSVP-së tuaj dështoi. Provoni përsëri.",
-    "lastResponded": "Përditësuar së fundmi {date}"
+    "lastResponded": "Përditësuar së fundmi {date}",
+    "replyBy": "Ju lutemi përgjigjuni deri më {date}.",
+    "closed": "Përgjigjet janë mbyllur. Nëse diçka ka ndryshuar, kontaktoni direkt çiftin.",
+    "closedOn": "Përgjigjet ishin të hapura deri më {date}. Nëse diçka ka ndryshuar, kontaktoni direkt çiftin."
   }
 }

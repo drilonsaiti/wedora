@@ -6,45 +6,27 @@ import {ArrowLeft, ArrowRight, CalendarDays, Heart, Plus, Search, X,} from 'luci
 import {useLocale, useTranslations,} from 'next-intl'
 
 import {CreateWeddingForm} from '@/components/admin/create-wedding-form'
-import {EditWeddingForm} from '@/components/admin/edit-wedding-form'
+import {EditWeddingForm, type Wedding} from '@/components/admin/edit-wedding-form'
+import {PlanCheck, type PlanQuestion} from '@/components/admin/plan-check'
 import {WeddingRowActions} from '@/components/admin/wedding-row-actions'
 import {Modal} from '@/components/ui/modal'
+import {formatDay} from '@/lib/dates';
 import {Link, useRouter,} from '@/lib/navigation'
 import {getWeddingStatus, WEDDING_STATUS_COLORS, WEDDING_STATUS_LABELS,} from '@/lib/wedding-status'
 import {cn} from '@/lib/utils'
 import {toast} from "sonner";
 
-export type WeddingSettings = {
-    theme_color?: string | null
-    enable_find_seat?: boolean | null
-    enable_photo_upload?: boolean | null
-}
-
-export type WeddingRow = {
-    id: string
-    groom_name: string | null
-    bride_name: string | null
-
-    groom_email: string | null
-    bride_email: string | null
-
-    slug: string | null
-    wedding_date: string | null
-    created_at: string | null
-
-    wedding_settings:
-        | WeddingSettings
-        | WeddingSettings[]
-        | null
-}
+export type WeddingRow = Wedding & { created_at: string | null }
 
 interface WeddingsPageClientProps {
     weddings: WeddingRow[]
+    planQuestions: PlanQuestion[]
     adminEmail: string
 }
 
 export function WeddingsPageClient({
                                        weddings,
+                                       planQuestions,
                                        adminEmail,
                                    }: WeddingsPageClientProps) {
     const router =
@@ -147,22 +129,7 @@ export function WeddingsPageClient({
             search,
         ])
 
-    const formatWeddingDate =
-        (
-            value: string
-        ) => {
-            return new Intl.DateTimeFormat(
-                locale,
-                {
-                    dateStyle:
-                        'medium',
-                }
-            ).format(
-                new Date(
-                    value
-                )
-            )
-        }
+    const formatWeddingDate = (value: string) => formatDay(locale, value, {month: 'short'})
 
     return (
         <main className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
@@ -226,6 +193,8 @@ export function WeddingsPageClient({
                     </button>
                 </div>
             </section>
+
+            <PlanCheck questions={planQuestions}/>
 
             {/* =====================================
                 EMPTY STATE

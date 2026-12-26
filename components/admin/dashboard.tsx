@@ -15,7 +15,6 @@ import { createPortal } from "react-dom";
 import Image from "next/image";
 import {
     ArchiveIcon,
-    Armchair,
     ArrowLeft,
     Check,
     CheckCircle,
@@ -30,7 +29,6 @@ import {
     Images,
     Link as LinkIcon,
     Loader2,
-    LogOut,
     Share2,
     Trash2,
     X,
@@ -45,12 +43,12 @@ import {
     getPhotosAction,
     getPhotoSignedUrlsAction,
     listGalleryTokensAction,
-    signOutAction,
     updatePhotoAction,
 } from "@/actions/admin";
-import { ThemeToggle } from "@/components/theme-toggle";
+import { CoupleHeader } from "@/components/couple/couple-header";
 import { Link, useRouter } from "@/lib/navigation";
-import { cn, formatDate } from "@/lib/utils";
+import { formatDay } from "@/lib/dates";
+import { cn } from "@/lib/utils";
 import type { ListedPhoto as Photo } from "@/types/database";
 import { toast } from "sonner";
 import { ConfirmationModal } from "@/components/ui/confirmation-modal";
@@ -1341,45 +1339,21 @@ export function AdminDashboard({
                 COUPLE HEADER ONLY
             ===================================== */}
             {role === "couple" && (
-                <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
-                    <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-                        {/* Brand */}
-                        <Link
-                            href={`/couple/weddings/${weddingId}`}
-                            className="flex items-center gap-2.5"
-                        >
-                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))] text-white shadow-sm">
-                                <Heart className="h-3.5 w-3.5" fill="currentColor" />
-                            </div>
-
-                            <span className="font-serif text-xl tracking-tight text-foreground">
-                Wedora
-              </span>
-                        </Link>
-
-                        <div className="flex items-center gap-1 sm:gap-2">
-                            <ThemeToggle />
-
-                            <Link
-                                href={`/couple/weddings/${weddingId}/seating`}
-                                aria-label={t("seating")}
-                                className="flex h-9 items-center gap-2 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4"
-                            >
-                                <Armchair className="h-3.5 w-3.5" strokeWidth={1.6} />
-
-                                <span className="hidden sm:inline">{t("seating")}</span>
-                            </Link>
-
+                <CoupleHeader
+                    weddingId={weddingId}
+                    current="photos"
+                    actions={
+                        <>
                             {entitlements.publicGallery && (
                                 <button
                                     type="button"
                                     onClick={openShareModal}
                                     aria-label={t("shareGallery")}
-                                    className="flex h-9 items-center gap-2 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-4"
+                                    className="flex h-10 items-center gap-2 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                                 >
                                     <Share2 className="h-3.5 w-3.5" strokeWidth={1.6} />
 
-                                    <span className="hidden md:inline">{t("shareGallery")}</span>
+                                    <span className="hidden sm:inline lg:hidden xl:inline">{t("shareGallery")}</span>
                                 </button>
                             )}
 
@@ -1390,20 +1364,9 @@ export function AdminDashboard({
                                     compact
                                 />
                             )}
-
-                            <button
-                                type="button"
-                                onClick={() => void signOutAction(role)}
-                                aria-label={tc("logout")}
-                                className="flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-card text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:w-auto sm:px-3"
-                            >
-                                <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
-
-                                <span className="ml-2 hidden lg:inline">{tc("logout")}</span>
-                            </button>
-                        </div>
-                    </div>
-                </header>
+                        </>
+                    }
+                />
             )}
 
             {/* =====================================
@@ -2253,7 +2216,7 @@ function PhotoModal({
                         </h2>
 
                         <p className="mt-1 text-xs text-muted-foreground">
-                            {formatDate(photo.created_at, locale)}
+                            {formatDay(locale, photo.created_at, { time: true, timeZone: undefined })}
                         </p>
                     </div>
 
@@ -2514,6 +2477,7 @@ function ShareGalleryModal({
     onCreate: () => void;
     onDeleteToken: (id: string) => void;
 }) {
+    const locale = useLocale();
     const t = useTranslations("dashboard.photos");
 
     useEffect(() => {
@@ -2626,7 +2590,7 @@ function ShareGalleryModal({
                                                         <p className="mt-1 truncate text-[10px] text-muted-foreground">
                                                             {token.expires_at
                                                                 ? t("expires", {
-                                                                    date: formatDate(token.expires_at),
+                                                                    date: formatDay(locale, token.expires_at, { timeZone: undefined }),
                                                                 })
                                                                 : t("neverExpires")}
 

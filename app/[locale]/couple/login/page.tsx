@@ -2,10 +2,11 @@ import { Heart, LockKeyhole } from "lucide-react";
 import { getTranslations } from "next-intl/server";
 
 import { CoupleLoginForm } from "@/components/couple/couple-login-form";
+import { isCouplePage } from "@/lib/couple-pages";
 import { AuthPageToolbar } from "@/components/auth/auth-page-toolbar";
 
-export default async function CoupleLoginPage() {
-    const t = await getTranslations("auth");
+export default async function CoupleLoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+    const [t, { next }] = await Promise.all([getTranslations("auth"), searchParams]);
 
     return (
         <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-6 py-12">
@@ -56,7 +57,7 @@ export default async function CoupleLoginPage() {
 
                 {/* Login card */}
                 <section className="rounded-[2rem] border border-border/70 bg-card/85 p-6 shadow-sm backdrop-blur sm:p-8">
-                    <CoupleLoginForm />
+                    <CoupleLoginForm next={isCouplePage(next) ? next : undefined} />
                 </section>
 
                 <p className="mt-10 text-center text-[10px] uppercase tracking-[0.2em] text-muted-foreground/60">

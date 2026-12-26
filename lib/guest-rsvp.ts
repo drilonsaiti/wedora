@@ -45,6 +45,7 @@ export async function recordRsvp(
 ) {
     const { data, error } = await service.rpc("record_guest_rsvp", args).single();
     if (error?.code === "40001") throw new RsvpApiError(409, "RSVP_CONFLICT", "The RSVP changed. Refresh and try again.");
+    if (error?.code === "WD001") throw new RsvpApiError(409, "RSVP_CLOSED", "The deadline for replies has passed.");
     if (error?.code === "P0002" || error?.code === "42501") {
         throw new RsvpApiError(404, "GUEST_NOT_FOUND", "Guest not found");
     }

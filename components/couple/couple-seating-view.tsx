@@ -2,19 +2,15 @@
 
 import {
     Armchair,
-    Heart,
-    Images,
     LayoutGrid,
-    LogOut,
     Users,
 } from "lucide-react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 
-import { signOutAction } from "@/actions/admin";
+import { CoupleHeader } from "@/components/couple/couple-header";
 import { VenueMap } from "@/components/venue-map";
-import { Link } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import type { CoupleGuest, Table, VenueElement } from "@/types/seating";
 
@@ -49,66 +45,14 @@ export function CoupleSeatingView({
                 <div className="absolute left-1/2 top-[-320px] h-[650px] w-[900px] -translate-x-1/2 rounded-full bg-[hsl(var(--blush))]/20 blur-[150px]" />
             </div>
 
-            {/* HEADER */}
-            <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-xl">
-                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-                    {/* Brand */}
-                    <Link
-                        href={`/couple/weddings/${weddingId}`}
-                        className="flex items-center gap-2.5"
-                    >
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[hsl(var(--primary))] text-white shadow-sm">
-                            <Heart className="h-3.5 w-3.5" fill="currentColor" />
-                        </div>
-
-                        <span className="font-serif text-xl tracking-tight text-foreground">
-              Wedora
-            </span>
-                    </Link>
-
-                    {/* Navigation */}
-                    <div className="flex items-center gap-2">
-                        <Link
-                            href={`/couple/weddings/${weddingId}/photos`}
-                            className="hidden h-9 items-center gap-2 rounded-full px-4 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground md:flex"
-                        >
-                            <Images className="h-3.5 w-3.5" strokeWidth={1.6} />
-
-                            {t("photos")}
-                        </Link>
-
-                        <button
-                            type="button"
-                            onClick={() => void signOutAction("couple")}
-                            className="flex h-9 items-center gap-2 rounded-full border border-border/70 bg-card px-3.5 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-                        >
-                            <LogOut className="h-3.5 w-3.5" strokeWidth={1.6} />
-
-                            <span className="hidden sm:inline">{t("logout")}</span>
-                        </button>
-                    </div>
-                </div>
-            </header>
+            <CoupleHeader weddingId={weddingId} current="seating" />
 
             {/* CONTENT */}
             <main className="relative z-10 mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10">
                 {/* Page heading */}
-                <div className="mb-8 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-                    <div>
-                        <h1 className="font-serif text-4xl font-light tracking-[-0.025em] text-foreground sm:text-5xl">
-                            {t("title")}
-                        </h1>
-                    </div>
-
-                    <Link
-                        href={`/couple/weddings/${weddingId}/photos`}
-                        className="btn-secondary w-full justify-center sm:w-auto md:hidden"
-                    >
-                        <Images className="h-4 w-4" />
-
-                        {t("photos")}
-                    </Link>
-                </div>
+                <h1 className="mb-8 font-serif text-4xl font-light tracking-[-0.025em] text-foreground sm:text-5xl">
+                    {t("title")}
+                </h1>
 
                 {/* Stats */}
                 <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

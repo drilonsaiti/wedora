@@ -15,6 +15,10 @@ import { createTranslator } from "next-intl";
 import { Resend } from "resend";
 
 import { emailCopy, isEmailLocale, type EmailLocale } from "@/lib/email-copy";
+import { formatDay } from "@/lib/dates";
+import type { WeddingReminderKind } from "@/types/database";
+
+const CONTACT_EMAIL = "contact@wedora.com";
 
 let warnedMissingApiKey = false;
 
@@ -225,4 +229,49 @@ ${latestLine}
 `, t("footer"));
 
     return { subject, html };
+}
+
+const button = (href: string, label: string) =>
+    `<p style="margin: 24px 0 0;"><a href="${escapeHtml(href)}" style="display: inline-block; padding: 12px 20px; border-radius: 999px; background: #1f2933; color: #ffffff; text-decoration: none; font-size: 15px;">${escapeHtml(label)}</a></p>`;
+
+/*
+ * Scheduled messages to the couple (see lib/wedding-reminders.ts).
+ * `link` opens their guest list or their photos; it is left out when they
+ * have no login of their own.
+ */
+export function weddingReminderEmail({ kind, weddingName, locale, date, days, totals, photos, link }: {
+    kind: WeddingReminderKind;
+    weddingName: string;
+    locale?: EmailLocale | string | null;
+    /** The day this is about, "2027-05-01". */
+    date: string;
+    days: number;
+    totals: { people: number; confirmed: number; declined: number; pending: number; unseated: number; notes: number };
+    photos: number;
+    link: string | null;
+}): { subject: string; html: string } {
+    const t = emailTranslator(locale);
+    const wedding = weddingName.trim() || t("photos.fallbackWedding");
+    const values = {
+        ...totals, wedding, days: Math.max(days, 0), photos,
+        date: formatDay(isEmailLocale(locale) ? locale : "en", date),
+    };
+    const album = kind === "album_two_weeks" || kind === "album_last_days";
+    const lines = kind === "rsvp_reminder" ? [t("reminders.rsvpOpen", values), t("reminders.askThem")]
+        : kind === "rsvp_closed" ? [t("reminders.replies", values), ...(totals.pending ? [t("reminders.noReply", values)] : [])]
+        : kind === "wedding_week" ? [
+            t("reminders.people", values),
+            ...(totals.unseated ? [t("reminders.unseated", values)] : []),
+            ...(totals.notes ? [t("reminders.notes", values)] : []),
+        ]
+        : [t("reminders.album", values), t("reminders.moreTime", { contact: CONTACT_EMAIL })];
+
+    return {
+        subject: t(`reminders.subject.${kind}`, values),
+        html: emailLayout(`
+<h1 style="font-size: 20px; margin-bottom: 16px;">${escapeHtml(t(`reminders.heading.${kind}`, values))}</h1>
+${lines.map((line) => `<p style="margin: 8px 0; font-size: 15px; line-height: 1.5;">${escapeHtml(line)}</p>`).join("\n")}
+${link ? button(link, t(album ? "reminders.openPhotos" : "reminders.openGuests")) : ""}
+`, t("footer")),
+    };
 }

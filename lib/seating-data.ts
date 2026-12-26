@@ -1,7 +1,7 @@
 import "server-only";
 
 import type { createServiceClient } from "@/lib/supabase/server";
-import type { CoupleGuest, GuestWithTable, Table, VenueElement } from "@/types/seating";
+import type { CoupleGuest, CoupleReply, GuestWithTable, Table, VenueElement } from "@/types/seating";
 
 type Service = ReturnType<typeof createServiceClient>;
 
@@ -53,6 +53,15 @@ export function loadCoupleGuests(service: Service, weddingId: string): Promise<C
     return loadAllGuests((after) => service.from("guests")
         .select("id, first_name, last_name, initials, table_id, created_at, tables(number)", { count: "exact" })
         .eq("wedding_id", weddingId).gt("id", after).order("id").limit(PAGE_SIZE));
+}
+
+/** The couple's guest list with replies and notes. Private links stay on the server. */
+export async function loadCoupleReplies(service: Service, weddingId: string): Promise<CoupleReply[]> {
+    const guests = await loadAllGuests<CoupleReply>((after) => service.from("guests")
+        .select("id, first_name, last_name, created_at, rsvp_status, rsvp_party_size, rsvp_note, tables(number)", { count: "exact" })
+        .eq("wedding_id", weddingId).gt("id", after).order("id").limit(PAGE_SIZE));
+    return guests.sort((a, b) =>
+        a.last_name.localeCompare(b.last_name) || a.first_name.localeCompare(b.first_name));
 }
 
 export async function loadTables(service: Service, weddingId: string) {

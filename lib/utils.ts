@@ -16,16 +16,6 @@ export function formatBytes(bytes: number): string {
     return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${sizes[i]}`
 }
 
-export function formatDate(dateStr: string, locale: string = 'en-US'): string {
-    return new Intl.DateTimeFormat(locale, {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(new Date(dateStr))
-}
-
 export function invertUpdate(
     original: Photo,
     update: { approved?: boolean; hidden?: boolean; favourite?: boolean }

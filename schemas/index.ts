@@ -268,7 +268,36 @@ const weddingFields = z
         notification_locale: z.enum(locales).default("en"),
     });
 
-export const updateWeddingSchema = weddingFields.omit({ slug: true }).partial();
+/*
+ * What guests see about the day itself. Everything is optional, and an empty
+ * field clears the stored value. Used by the settings form, the couple's page and both actions.
+ */
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+const guestDetailFields = {
+    venue_name: plainText().trim().max(120, "validation.maxLength").optional(),
+    venue_address: plainText().trim().max(200, "validation.maxLength").optional(),
+    event_time: z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, "validation.invalidTime").or(z.literal("")).optional(),
+    program: plainText().trim().max(1000, "validation.maxLength").optional(),
+    rsvp_deadline: z.string().regex(isoDate, "validation.invalidDate").or(z.literal("")).optional(),
+};
+const eventDetailFields = { ...guestDetailFields, enable_reminders: z.boolean().optional() };
+
+/** Replies are useless once the wedding is over. */
+const deadlineBeforeWedding = (data: { rsvp_deadline?: string; wedding_date?: string }) =>
+    !data.rsvp_deadline || !data.wedding_date || data.rsvp_deadline <= data.wedding_date;
+const deadlineError = { message: "validation.deadlineAfterWedding", path: ["rsvp_deadline"] };
+
+/** What a couple can change on their own page. The wedding date is fixed there, so it is passed in. */
+export const eventDetailsSchema = (weddingDate: string | null) => z.object(guestDetailFields)
+    .refine((data) => deadlineBeforeWedding({ ...data, wedding_date: weddingDate ?? undefined }), deadlineError);
+
+export type EventDetailsInput = z.input<ReturnType<typeof eventDetailsSchema>>;
+
+export const updateWeddingSchema = weddingFields.omit({ slug: true }).partial()
+    .extend(eventDetailFields)
+    .refine(deadlineBeforeWedding, deadlineError);
+
+export type UpdateWeddingInput = z.input<typeof updateWeddingSchema>;
 
 export const createWeddingSchema = weddingFields
     .refine((data) => data.enable_find_seat || data.enable_photo_upload, {
@@ -315,11 +344,13 @@ export const editWeddingSchema = z
         plan: z.enum(PLAN_IDS),
         addons: z.array(z.enum(ADDON_IDS)).default([]),
         notification_locale: z.enum(locales).default("en"),
+        ...eventDetailFields,
     })
     .refine((data) => data.enable_find_seat || data.enable_photo_upload, {
         message: "validation.atLeastOneFunction",
         path: ["enable_find_seat"],
-    });
+    })
+    .refine(deadlineBeforeWedding, deadlineError);
 
 export type EditWeddingInput = z.infer<typeof editWeddingSchema>;
 

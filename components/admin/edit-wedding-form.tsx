@@ -9,6 +9,7 @@ import {
     ArrowRight,
     CalendarDays,
     Check,
+    Clock,
     Copy,
     CreditCard,
     ImageUp,
@@ -23,43 +24,48 @@ import {
     ShieldCheck,
     Users,
 } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { localeNames, locales, type Locale } from "@/lib/i18n";
 import {useForm, useWatch} from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 import { updateWedding } from "@/actions/wedding";
+import { EventDetailFields } from "@/components/event-detail-fields";
 import { ColorPicker } from "@/components/ui/color-picker";
+import { changedValues } from "@/lib/changed-values";
+import { formatDay } from "@/lib/dates";
 import { Link } from "@/lib/navigation";
 import { generateWeddingTheme } from "@/lib/theme";
-import { ADDON_IDS, PLAN_IDS, type AddonId, type PlanId } from "@/lib/plans";
+import { albumEndsOn, retentionAfterChange } from "@/lib/plan-check";
+import { ADDON_IDS, getWeddingEntitlements, isPlanId, PLAN_IDS, type AddonId, type PlanId } from "@/lib/plans";
 import { cn } from "@/lib/utils";
 import { editWeddingSchema, type EditWeddingInput } from "@/schemas";
+import type { Database } from "@/types/database";
 
-function isPlanId(value: string | null | undefined): value is PlanId {
-    return !!value && (PLAN_IDS as readonly string[]).includes(value);
-}
-
-interface WeddingSettings {
-    theme_color?: string | null;
-    enable_find_seat?: boolean | null;
-    enable_photo_upload?: boolean | null;
-    auto_approve_uploads?: boolean | null;
-    notification_locale?: string | null;
-}
+/*
+ * Everything this form shows. All fields are required on purpose: a page
+ * that forgets to load one would show a default instead of the real value.
+ * That once reset the plan of a wedding to Basic and shortened how long its
+ * photos were kept. Saving sends only the fields that were changed.
+ */
+type WeddingSettings = Pick<Database["public"]["Tables"]["wedding_settings"]["Row"],
+    | "theme_hue" | "enable_find_seat" | "enable_photo_upload" | "auto_approve_uploads" | "notification_locale"
+    | "venue_name" | "venue_address" | "event_time" | "program" | "rsvp_deadline" | "enable_reminders"
+    | "photo_retention_days"
+>;
 
 export interface Wedding {
     id: string;
     groom_name: string | null;
     bride_name: string | null;
     groom_email: string | null;
-    bride_email?: string | null;
+    bride_email: string | null | undefined;
     wedding_date: string | null;
     slug: string | null;
-    plan?: string | null;
-    addons?: string[] | null;
+    plan: string | null;
+    addons: string[] | null;
 
-    wedding_settings: WeddingSettings | WeddingSettings[] | null;
+    wedding_settings: WeddingSettings | null;
 }
 
 interface Credential {
@@ -98,6 +104,8 @@ export function EditWeddingForm({
 
     const tv = useTranslations("validation");
 
+    const locale = useLocale();
+
     const [saved, setSaved] = useState(false);
 
     const [serverError, setServerError] = useState<string | null>(null);
@@ -112,30 +120,32 @@ export function EditWeddingForm({
 
     const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
 
-    /*
-     * Supabase relation can return
-     * either an object or an array.
-     */
-    const settings = Array.isArray(wedding.wedding_settings)
-        ? (wedding.wedding_settings[0] ?? {})
-        : (wedding.wedding_settings ?? {});
+    const settings = wedding.wedding_settings;
 
-    /*
-     * Read stored theme hue.
-     */
-    let initialHue = 355;
-
-    try {
-        const theme = JSON.parse(settings.theme_color ?? "{}");
-
-        const match = theme["--primary"]?.match(/^(\d+)/);
-
-        if (match) {
-            initialHue = Number.parseInt(match[1], 10);
-        }
-    } catch {
-        initialHue = 355;
-    }
+    // What the database holds, as far as this form knows. Saving sends the difference.
+    const [stored, setStored] = useState<EditWeddingInput>(() => ({
+        groom_name: wedding.groom_name ?? "",
+        bride_name: wedding.bride_name ?? "",
+        groom_email: wedding.groom_email ?? "",
+        bride_email: wedding.bride_email ?? "",
+        wedding_date: wedding.wedding_date ?? "",
+        theme_hue: settings?.theme_hue ?? 355,
+        enable_find_seat: settings?.enable_find_seat ?? true,
+        enable_photo_upload: settings?.enable_photo_upload ?? true,
+        auto_approve_uploads: settings?.auto_approve_uploads ?? false,
+        plan: isPlanId(wedding.plan) ? wedding.plan : "basic",
+        addons: (wedding.addons as AddonId[] | null) ?? [],
+        notification_locale: (locales as readonly string[]).includes(settings?.notification_locale ?? "")
+            ? settings?.notification_locale as Locale
+            : "en",
+        venue_name: settings?.venue_name ?? "",
+        venue_address: settings?.venue_address ?? "",
+        // Postgres returns "16:00:00"; the time field wants "16:00".
+        event_time: settings?.event_time?.slice(0, 5) ?? "",
+        program: settings?.program ?? "",
+        rsvp_deadline: settings?.rsvp_deadline ?? "",
+        enable_reminders: settings?.enable_reminders ?? true,
+    }));
 
     const {
         register,
@@ -145,34 +155,7 @@ export function EditWeddingForm({
         formState: { errors, isSubmitting },
     } = useForm<ZodInput<typeof editWeddingSchema>, unknown, EditWeddingInput>({
         resolver: zodResolver(editWeddingSchema),
-
-        defaultValues: {
-            groom_name: wedding.groom_name ?? "",
-
-            bride_name: wedding.bride_name ?? "",
-
-            groom_email: wedding.groom_email ?? "",
-
-            bride_email: wedding.bride_email ?? "",
-
-            wedding_date: wedding.wedding_date ?? "",
-
-            theme_hue: initialHue,
-
-            enable_find_seat: settings.enable_find_seat ?? true,
-
-            enable_photo_upload: settings.enable_photo_upload ?? true,
-
-            auto_approve_uploads: settings.auto_approve_uploads ?? false,
-
-            plan: isPlanId(wedding.plan) ? wedding.plan : "basic",
-
-            addons: (wedding.addons as AddonId[] | null | undefined) ?? [],
-
-            notification_locale: (locales as readonly string[]).includes(settings.notification_locale ?? "")
-                ? settings.notification_locale as Locale
-                : "en",
-        },
+        defaultValues: stored,
     });
 
     const [
@@ -181,6 +164,7 @@ export function EditWeddingForm({
         brideName,
         selectedPlan,
         selectedAddons = [],
+        weddingDate,
     ] = useWatch({
         control,
         name: [
@@ -189,11 +173,20 @@ export function EditWeddingForm({
             "bride_name",
             "plan",
             "addons",
+            "wedding_date",
         ],
     });
 
     const previewTheme = generateWeddingTheme(themeHue);
 
+    // The same calculation as on the server, so the date shown is the date that is saved.
+    const planChanged = selectedPlan !== stored.plan || String(selectedAddons) !== String(stored.addons);
+    const keptDays = settings?.photo_retention_days ?? 90;
+    const photosEndOn = /^\d{4}-\d{2}-\d{2}$/.test(weddingDate) && albumEndsOn(weddingDate, retentionAfterChange({
+        storageDays: planChanged ? getWeddingEntitlements(selectedPlan, selectedAddons).storageDays : keptDays,
+        weddingDate,
+        before: { weddingDate: wedding.wedding_date, days: keptDays },
+    }));
 
     const toggleAddon = (addon: AddonId) => {
         setValue(
@@ -227,13 +220,24 @@ export function EditWeddingForm({
         setFailedEmails(undefined);
 
         try {
-            const result = await updateWedding(wedding.id, data);
+            const changes = changedValues(stored, data);
+
+            if (Object.keys(changes).length === 0) {
+                setSaved(true);
+                onSuccess?.();
+
+                return;
+            }
+
+            const result = await updateWedding(wedding.id, changes);
 
             if (!result.success) {
                 setServerError(result.error ?? t("saveFailed"));
 
                 return;
             }
+
+            setStored(data);
 
             const credentials = result.credentials ?? [];
 
@@ -457,6 +461,39 @@ export function EditWeddingForm({
                 </SettingsSection>
 
                 {/* =====================================
+                    EVENT DETAILS
+                    Shown to guests on the wedding page
+                    and on their personal link.
+                ===================================== */}
+                <SettingsSection icon={Clock} title={t("event.title")} modal={modal}>
+                    <p className="mb-4 text-xs leading-5 text-muted-foreground">
+                        {t("event.description")} {t("event.coupleCanEdit")}
+                    </p>
+
+                    <EventDetailFields
+                        field={(name) => ({
+                            input: register(name),
+                            error: translateValidation(errors[name]?.message, tv),
+                        })}
+                        deadlineHint={t("event.rsvpDeadlineHint")}
+                    />
+
+                    <div className="mt-4">
+                        <FeatureToggle
+                            icon={Mail}
+                            title={t("event.reminders")}
+                            description={t("event.remindersDescription")}
+                        >
+                            <input
+                                type="checkbox"
+                                {...register("enable_reminders")}
+                                className="h-4 w-4 shrink-0 accent-[hsl(var(--primary))]"
+                            />
+                        </FeatureToggle>
+                    </div>
+                </SettingsSection>
+
+                {/* =====================================
                     THEME
                 ===================================== */}
                 <SettingsSection icon={Palette} title={t("theme")} modal={modal}>
@@ -535,6 +572,12 @@ export function EditWeddingForm({
                             </label>
                         ))}
                     </div>
+
+                    {photosEndOn && (
+                        <p aria-live="polite" className="mt-3 text-xs leading-5 text-muted-foreground">
+                            {tw("plan.photosUntil", { date: formatDay(locale, photosEndOn) })}
+                        </p>
+                    )}
                 </SettingsSection>
 
                 {/* =====================================

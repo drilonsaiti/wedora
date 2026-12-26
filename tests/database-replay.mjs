@@ -225,7 +225,75 @@ try {
     await assert.rejects(db.query("select public.save_wedding_configuration($1, $2, '{}', $3)",
         [wedding, operator, { notification_locale: "xx" }]), "unknown email languages are rejected");
 
-    console.log(`Replayed ${migrations.length} migrations and verified permissions, access rules, seating, uploads, RSVP, multi-part exports and email digests.`);
+    // Event details, the reply deadline and reminders.
+    {
+        const saveSettings = (settings) => db.query("select public.save_wedding_configuration($1, $2, '{}', $3)", [wedding, operator, settings]);
+        const storedSettings = async () => (await db.query("select * from public.wedding_settings where wedding_id = $1", [wedding])).rows[0];
+        await saveSettings({ venue_name: "Hotel Panorama", event_time: "16:00", program: "16:00 Ceremony", theme_hue: 210 });
+        await saveSettings({ venue_address: "Tetovo" });
+        const kept = await storedSettings();
+        assert.deepEqual([kept.venue_name, kept.venue_address, kept.event_time, kept.program, kept.theme_hue, kept.notification_locale, kept.enable_reminders],
+            ["Hotel Panorama", "Tetovo", "16:00:00", "16:00 Ceremony", 210, "mk", true], "saving one detail keeps the others");
+        await saveSettings({ venue_name: null });
+        assert.equal((await storedSettings()).venue_name, null, "a detail can be cleared");
+        await assert.rejects(saveSettings({ program: "x".repeat(1001) }), "a programme has a maximum length");
+
+        const token = (await db.query("select guest_token from public.guests where id = $1", [guest])).rows[0].guest_token;
+        const reply = (status, source = "find_seat") => db.query(
+            "select rsvp_status, rsvp_version from public.record_guest_rsvp($1,$2,$3,2,null,$4,$5,null,$6,null)",
+            [wedding, guest, status, source, source === "admin" ? operator : null, source === "admin" ? null : token]);
+        const deadline = (days) => db.query("update public.wedding_settings set rsvp_deadline = (now() at time zone 'UTC')::date + $2::int where wedding_id = $1", [wedding, days]);
+        await saveSettings({ enable_find_seat: true });
+        await deadline(0);
+        await reply("declined");
+        const lastDay = (await reply("confirmed")).rows[0];
+        await deadline(-1);
+        await assert.rejects(reply("declined"), (error) => error.code === "WD001", "replies are closed the day after the deadline");
+        assert.deepEqual((await reply("confirmed")).rows[0], lastDay, "sending the same answer again is still fine");
+        assert.equal((await reply("declined", "admin")).rows[0].rsvp_status, "declined", "staff can still record a late change");
+
+        await db.query("update public.weddings set wedding_date = '2030-06-20' where id = $1", [wedding]);
+        await db.query("update public.wedding_settings set rsvp_deadline = '2030-05-20', photo_retention_days = 90 where wedding_id = $1", [wedding]);
+        await db.query("insert into public.guests (wedding_id, first_name, last_name, initials) values ($1, 'Open', 'Reply', 'OR')", [wedding]);
+        const claim = async (today) => (await db.query("select kind, due_on::text, attempts from public.claim_wedding_reminders($1, 50) where wedding_id = $2",
+            [today, wedding])).rows;
+        assert.deepEqual(await claim("2030-05-10"), [], "nothing is due ten days before the deadline");
+        assert.deepEqual(await claim("2030-05-13"), [{ kind: "rsvp_reminder", due_on: "2030-05-20", attempts: 1 }]);
+        assert.deepEqual(await claim("2030-05-13"), [], "a second worker does not get the same reminder");
+        await db.query("update public.wedding_reminders set retry_at = now() - interval '1 second'");
+        assert.equal((await claim("2030-05-14"))[0].attempts, 2, "an unsent reminder is tried again");
+        await db.query("update public.wedding_reminders set sent_at = now(), retry_at = now() - interval '1 second'");
+        assert.deepEqual(await claim("2030-05-15"), [], "a sent reminder is never repeated");
+        await db.query("update public.wedding_settings set rsvp_deadline = '2030-05-25' where wedding_id = $1", [wedding]);
+        assert.equal((await claim("2030-05-20"))[0].due_on, "2030-05-25", "a moved deadline is announced again");
+        assert.deepEqual((await claim("2030-05-26")).map((row) => row.kind), ["rsvp_closed"]);
+        await saveSettings({ enable_reminders: false });
+        assert.deepEqual(await claim("2030-06-15"), [], "reminders can be switched off");
+        await db.query(`insert into public.photos (id, wedding_id, event_id, uploaded_by_session, original_path, thumbnail_path, mime_type, file_size)
+            select p.id, $1, e.id, 's', e.id || '/' || p.id || '/original.webp', e.id || '/' || p.id || '/thumbnail.webp', 'image/webp', 1
+            from public.events e cross join (select gen_random_uuid() as id) p where e.wedding_id = $1`, [wedding]);
+        assert.deepEqual((await claim("2030-09-04")).map((row) => [row.kind, row.due_on]), [["album_two_weeks", "2030-09-18"]],
+            "the album warning is sent even when reminders are off");
+        assert.deepEqual((await claim("2030-09-15")).map((row) => row.kind), ["album_last_days"]);
+        assert.deepEqual((await db.query("select * from public.wedding_rsvp_totals($1)", [wedding])).rows[0],
+            { invited: 2, confirmed: 0, declined: 1, pending: 1, people: 0, unseated: 0, notes: 0 });
+        assert.ok(!(await db.query(`select has_table_privilege('authenticated', 'public.wedding_reminders', 'select')
+            or has_function_privilege('authenticated', 'public.wedding_rsvp_totals(uuid)', 'execute')
+            or has_function_privilege('anon', 'public.claim_wedding_reminders(date,integer)', 'execute') as open`)).rows[0].open,
+            "reminders are private");
+
+        const usage = async () => (await db.query("select photos, guests, seating, personal_links from public.wedding_plan_usage() where wedding_id = $1", [wedding])).rows[0];
+        assert.deepEqual([(await usage()).photos, (await usage()).guests, (await usage()).personal_links], [true, 2, false],
+            "the last reply came from staff, not through a personal link");
+        await deadline(5);
+        await reply("confirmed");
+        assert.equal((await usage()).personal_links, true, "a reply through a personal link is recognized");
+        await db.query("update public.wedding_settings set plan_confirmed_at = now() where wedding_id = $1", [wedding]);
+        assert.equal(await usage(), undefined, "a chosen plan is not questioned again");
+        assert.ok(!(await db.query("select has_function_privilege('authenticated', 'public.wedding_plan_usage()', 'execute') as open")).rows[0].open);
+    }
+
+    console.log(`Replayed ${migrations.length} migrations and verified permissions, access rules, seating, uploads, RSVP, multi-part exports, email digests, reply deadlines, reminders and plan use.`);
 } catch (error) {
     console.error(error.message);
     if (error.where) console.error(error.where);

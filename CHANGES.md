@@ -1,3 +1,44 @@
+# Fourth round: event details, reply deadline, guest page, reminders
+
+On top of the third review below. Two more migrations: `20261225190000_event_details_and_reminders.sql` and `20261226090000_plan_check.sql`. They add columns, one table and functions. The second also corrects data: see "Weddings reset by Quick edit".
+
+## Weddings reset by Quick edit
+"Quick edit" on the weddings list did not load the plan, add-ons, language, colour and moderation setting. Saving there reset them to Basic, English, rose and "off", and shortened photo storage to 30 days, after which photos are deleted.
+
+- The migration keeps the album of every wedding that has photos, is on Basic and was set to 30 days, for 365 days. Basic does not include photos, so these were reset.
+- After deploying, the weddings list shows which weddings use more than their plan includes (photos, tables, shared galleries, personal links, the RSVP API, more guests than allowed), suggests a plan and saves it with one click. The same plan can be confirmed too; the question is then gone.
+- The old colour, email language and photo approval cannot be recovered. Check them in the settings of the listed weddings.
+- A reset wedding that has not used anything beyond Basic yet cannot be recognized.
+
+So that it cannot happen again:
+- The settings form sends only the fields that were changed. An old open form no longer overwrites newer values.
+- Changing the plan or the wedding date never deletes an album right away. If its time would be over, two weeks remain, and the couple gets the warning emails.
+- The form shows until when photos are kept with the selected plan.
+
+## New
+- Guests see place, start time, programme, directions and a calendar entry on the wedding page and on their personal link. Filled in under Settings, "Event details", or by the couple on their new "Details" page; guests see changes at once. Nothing is shown until something is filled in.
+- "Replies until": after that day guests can no longer change their reply, on the site or through the RSVP API (`409 RSVP_CLOSED`). Operators still can.
+- Couples have a "Guests" page: how many people are coming, who has not replied, notes from guests, search, CSV download, and a ready message with the guest's own link for WhatsApp, Viber, SMS or copying. Links need the personal-links feature of the plan.
+- All pages for couples share one menu: photos, guests, seating, details. Links in emails open the right page after the login.
+- Automatic emails to the couple in their language: open replies (from 7 days before the deadline), final count (after it), week before the wedding, and two warnings before an album is deleted (14 and 3 days). Sent between 07:00 and 17:00 UTC by the existing worker.
+- The operator's CSV export also has the guest's note and personal link. Lists exported in any app language can be imported again.
+- Web addresses are made from Cyrillic and Turkish names too: "Марија" and "Ѓорѓи" become `marija-gjorgji`.
+
+## Behavior that changes for existing weddings
+- The email in the week before the wedding goes to every couple with confirmed guests. Switch it off per wedding with "Reminder emails to the couple".
+- The two warnings before an album is deleted always go out.
+
+## Fixed
+| Problem | Fix |
+| --- | --- |
+| Quick edit overwrote plan, add-ons, storage time, colour, language and moderation | The list loads every field, the compiler requires it, and only changes are saved |
+| The settings page always showed the default colour and saved it | Reads the stored colour |
+| Dates on Albanian and Macedonian pages appeared in English in Chrome | `lib/dates.ts` writes them the same on the server and in the browser |
+| Very long guest names pushed the personal page sideways | They wrap |
+| "Quick edit" and "RSVP API key" were in Italian on the Macedonian site | Translated |
+
+---
+
 # Third review: uploads, access, speed
 
 On top of `f8ab7a2`. One database migration: `20261225150000_audit_fixes.sql`.
